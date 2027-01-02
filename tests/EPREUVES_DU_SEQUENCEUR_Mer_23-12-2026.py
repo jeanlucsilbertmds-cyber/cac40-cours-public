@@ -1205,7 +1205,7 @@ def c24(M):
 def c26(M):
     """LES TRANCHES DE L'ÉPREUVE D'ARRIVÉE (02-01-2027, DR-2) : une stratégie part si la tranche générale est verte ET si son signal passe dans
     une tranche allée au bout, sur la même version jouée ; l'échec d'un autre signal ne la bloque pas ; une preuve d'avant, d'un seul tenant,
-    vaut toujours. [rend: rien] ①–⑪ : cas. [sort: non]"""
+    vaut toujours ; un refus plus récent, même sur une version disparue, exige une preuve neuve. [rend: rien] ①–⑪ : cas. [sort: non]"""
     import DECOUPER_EN_TRANCHES as D
     passe, refuse = "-> code 0 · PASSE · épreuve", "-> code 1 · REFUSÉ · lit le lendemain"
     fin = lambda k: D.ligne_de_fin(k, 7, 9) + "\n"
@@ -1233,6 +1233,13 @@ def c26(M):
     essai("une AUTRE tranche rouge", "", (0, {}), (3, {}), (4, {"code": 1, "dits": {B: refuse}}))
     essai("ce signal refusé", "ROUGE pour ce signal (passage 900)", (0, {}), (3, {"code": 1, "dits": {A: refuse, B: passe}}))
     essai("ce signal refusé après une preuve d'un seul tenant", "ROUGE pour ce signal (passage 900)", (3, {"code": 1, "dits": {A: refuse}}), seul_tenant=True)
+    refus = lambda passage, pointe="b" * 40: (3, {"code": 1, "dits": {A: refuse}, "passage": passage, "pointe": pointe})
+    disparue = "ROUGE pour ce signal (passage 950), sur une version qui n'existe plus"
+    essai("refus plus récent, version disparue", disparue, (0, {}), (3, {}), refus(950))
+    essai("le même, après une preuve d'un seul tenant", disparue, refus(950), seul_tenant=True)
+    essai("le même, puis une preuve neuve", "", (0, {"passage": 960}), (3, {"passage": 960}), refus(950))
+    essai("refus plus ancien, version disparue", "", (0, {}), (3, {}), refus(890))
+    essai("un AUTRE signal refusé, version disparue", "", (0, {}), (3, {}), (4, {"code": 1, "dits": {B: refuse}, "passage": 950, "pointe": "b" * 40}))
     essai("tranche coupée par le délai", "aucune épreuve verte pour ce signal", (0, {}), (3, {"code": 124, "fin": "ARRÊTÉE : plus de 19112 s\n"}))
     essai("ligne de fin d'une autre tranche", "aucune épreuve verte pour ce signal", (0, {}), (3, {"fin": fin(4)}))
     essai("preuve d'avant les tranches, seule", "", seul_tenant=True)
@@ -1330,6 +1337,7 @@ SABOTAGES = {
     "S128 preuve d'un seul tenant oubliée": ("            if dits and rendu.get(\"code_de_sortie\") == 0:\n                return \"\"\n", "            pass\n", "C26", LANCEUR),
     "S129 tranches non lues": ("(r.rsplit(\"/\", 1)[1] in tranche or r.rsplit(\"/\", 1)[1] == EPREUVE_D_ARRIVEE)", "r.rsplit(\"/\", 1)[1] == EPREUVE_D_ARRIVEE", "C26", LANCEUR),
     "S130 refus lu dans une tranche tu": ("-> code 0 · PASSE\") for d in dits):\n            return", "-> code 0 · PASSE\") for d in dits) and code == EPREUVE_D_ARRIVEE:\n            return", "C26", LANCEUR),
+    "S131 refus sur une version disparue tu": ('if any(not d.startswith("-> code 0 · PASSE") for d in dits):', 'if connue and any(not d.startswith("-> code 0 · PASSE") for d in dits):', "C26", LANCEUR),
     "S115 réglage du signal varié admis": ("    if varies:\n", "    if False:\n", "C24", LANCEUR),
     "S116 tableau d'un autre essai admis": ("    if autre:\n        return autre\n    lignes =", "    if False:\n        return autre\n    lignes =", "C24", LANCEUR),
     "S50 réservation non prolongée": ("if time.monotonic() - renouvele > RENOUVELER_S:", "if False:", "C16"),

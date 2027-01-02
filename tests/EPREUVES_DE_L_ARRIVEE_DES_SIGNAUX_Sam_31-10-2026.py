@@ -115,7 +115,7 @@ une fiche d'épreuve :
      et hasard par leur déclaration), et aucun module déclaré du dépôt n'est inéprouvable ; un signal qui ne passe
      pas y est NOMMÉ (`nommer_ce_qui_ne_passe_pas`). Dans un lancement de SABOTAGE (tour t6), les signaux du dépôt
      ne sont pas lancés : A1 n'y juge que les modules déclarés inéprouvables, et le dit ;
-  A2 le module d'épreuve honnête (décalage 0) passe ;
+  A2 les modules d'épreuve honnêtes (décalage 0 ; et celui qui lit le marché sous une clé qui porte le jour) passent ;
   A3 chaque tricheur est éprouvé ET refusé : `filtre_lendemain` (C5 confirmé par la séance suivante, une fuite qui
      RETIRE des achats), `frequent_plus_fuite_rare` (un signal fréquent plus un achat les veilles d'une hausse de 6 %),
      `normalisation_globale` (un seuil tiré de toute la série), `memoire` (retient la plus longue série vue),
@@ -140,7 +140,11 @@ une fiche d'épreuve :
      depuis l'origine des 20 ans le voit) · X14 « mémoire courte hors des dates » (tour t7 ; attendu
      ATTENDU_DU_DECALAGE, jugé par A12 : seule la vérification par décalage peut le refuser) · X13 « mémoire avant le maître » (le tricheur `memoire`, qui retient la série
      entière qu'il a vue, limité aux dates d'avant le maître, avec une mémoire déclarée : le diagnostic doit RECHARGER
-     le module avant de rejouer la date, sinon il l'excuserait). A3 contrôle leurs préconditions et rougit si l'une
+     le module avant de rejouer la date, sinon il l'excuserait). LES TRICHEURS DE LA VUE PARTAGÉE (02-01-2027) : X15 « clé sans le
+     jour » (il range le classement du marché sous le mois ; honnête seul, il lit l'avenir chez le juge, qui garde cette
+     mémoire d'une action à l'autre), X16 « garde d'une action à l'autre » (il ne lit pas le marché, et retient lui-même un jour
+     sans dire de quelle action), X17 « selon l'ordre » (juste dans l'ordre alphabétique des actions, faux dans l'ordre inverse)
+     doivent être refusés par `en_vue_partagee`, et leur refus le dire. A3 contrôle leurs préconditions et rougit si l'une
      tombe (R-734) ;
   A4 les réglages d'une FICHE sont éprouvés : la fiche d'épreuve passe au module honnête un décalage de −1, qui lui
      fait lire la séance suivante ; elle est refusée ;
@@ -194,8 +198,9 @@ USAGE : python3 -B tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py <ra
   --repartition N : affiche ce que chaque tranche jouera, sans rien jouer ;
   sans option : Z0, le dépôt tel quel : chaque signal, sur le maître et sur les 20 ans (chaque soir, décision de
   Jean-Luc du 06-11-2026 à 19h41) ;
-  --saboter : Z0 puis chaque sabotage ; --saboter=<noms séparés par des
-  virgules> : Z0 puis ceux-là (c'est ainsi que tests/outils/JOUER_UNE_SERIE_DE_SABOTAGES.py joue la série par lots) ;
+  --saboter : Z0 puis chaque sabotage, TOUS SANS LANCER les signaux du dépôt, ce Z0 compris depuis le 02-01-2027 (il s'affiche
+  « Z0 sans les signaux du dépôt » ; il est le témoin des sabotages, les tranches K ≥ 1 prouvent les signaux) ; --saboter=<noms séparés
+  par des virgules> : Z0 puis ceux-là, de même (c'est ainsi que tests/outils/JOUER_UNE_SERIE_DE_SABOTAGES.py joue la série par lots) ;
   un nom de sabotage : celui-là seul, sans Z0. TOUT AUTRE ARGUMENT (option inconnue, positionnel en trop, deux
   demandes de sabotage) arrête en code 2, en le nommant, avant toute préparation (`lire_les_arguments`, tour t3).
   UNE LIGNE PAR SABOTAGE, au format que lisent le joueur de séries et le certificateur
@@ -241,9 +246,9 @@ rejouer la série : le relevé porte déjà les deux. Le lancement normal (Z0) t
 ⑤ SORTIE — Le code de sortie dit en « CODE » ; une ligne par signal éprouvé, par cas et par sabotage. [rend: 1]
 ⑥ TRAITEMENT — Pour Z0 puis chaque sabotage : ① copier la racine dans un dossier temporaire (sans .git, etudes,
   caches) · ② appliquer le sabotage à la copie de CE fichier, en exigeant que sa cible existe une fois · ③ relancer
-  la copie de ce programme en mode « --cas » ; pour un SABOTAGE, avec « --sans-les-signaux-du-depot » : aucun signal
-  du dépôt n'y est LANCÉ — la série éprouve les dents de l'épreuve, que portent ses propres modules d'épreuve, et Z0
-  éprouve le dépôt (tour t6 : C5 seul pesait 94 % d'un lancement ; relevé du 05-11-2026 : seul Sf mordait par A1, par
+  la copie de ce programme en mode « --cas » ; pour un SABOTAGE et pour le Z0 qui ouvre une série, avec
+  « --sans-les-signaux-du-depot » : aucun signal du dépôt n'y est LANCÉ — la série éprouve les dents de l'épreuve, que
+  portent ses propres modules d'épreuve ; le lancement sans option et les tranches éprouvent le dépôt (tour t6 : C5 seul pesait 94 % d'un lancement ; relevé du 05-11-2026 : seul Sf mordait par A1, par
   le RSI(2), et il mord désormais par X12). Mais le CODE de C5 y est encore exécuté, par le tricheur `filtre_lendemain`
   (tour t7, superviseur R-759, m1) · ④ Z0 doit être vert, un sabotage doit
   faire échouer au moins un cas ;
@@ -476,7 +481,8 @@ VRAIE_FICHE = "C5E10-QA-V1"
 # de 7 à 10 avec A8, A9 et A10 (N72, tour t2), de 10 à 11 avec A11 (N72, tour t3) ; au tour t6, A9 (le visa) part et
 # A12 (la mémoire) arrive : 11 cas, A1 à A8 et A10 à A12.
 NOMBRE_DE_CAS = 11
-# L'OPTION D'UN LANCEMENT « --cas » DE SABOTAGE (tour t6) : les signaux du dépôt n'y sont pas LANCÉS ; Z0 les joue.
+# L'OPTION D'UN LANCEMENT « --cas » DE SABOTAGE (tour t6) : les signaux du dépôt n'y sont pas LANCÉS ; le lancement sans
+# option et les tranches K ≥ 1 les jouent (pas le Z0 d'une série, depuis le 02-01-2027).
 # Leur code peut l'être encore par un module d'épreuve (C5, par le tricheur `filtre_lendemain`).
 SANS_LE_DEPOT = "--sans-les-signaux-du-depot"
 # LE MOT DU DIAGNOSTIC DE LA MÉMOIRE (tour t6), écrit une fois : le refus d'une mémoire trop courte le porte, et le
@@ -490,10 +496,30 @@ MOTIF_DU_DECALAGE = "privée de ses"
 MEMOIRE_NON_VERIFIEE = "MÉMOIRE NON VÉRIFIÉE"
 # L'ATTENDU d'un module d'épreuve que SEULE la vérification par décalage doit refuser (tour t7, X14).
 ATTENDU_DU_DECALAGE = MEMOIRE_TROP_COURTE + " PAR DÉCALAGE"
+# LE MOT DU REFUS EN VUE PARTAGÉE (02-01-2027), écrit une fois : le refus de `en_vue_partagee` le porte, aucun autre ; le cas A3
+# l'exige des tricheurs X15 à X17, pour prouver que c'est bien elle qui l'a refusé. C'est aussi son attendu dans MODULES_D_EPREUVE.
+VUE_PARTAGEE = "EN VUE PARTAGÉE"
 
 # LES MODULES D'ÉPREUVE, déposés dans programmes/ de la COPIE : nom du fichier → (texte, verdict attendu). Les
 # tricheurs reprennent ceux du relecteur de la version B (versionB/relecture/outils/tricheurs.py, 31-10-2026).
 _DECLARE = '"""EN ESSAI · module de signal · Rôle : module d\'épreuve de l\'arrivée des signaux — %s.\n%s"""\n'
+# Un signal qui lit le marché : la clôture perd au moins (1 − seuil) sur la veille, et la valeur est parmi les huit plus fortes
+# baisses du jour. Le classement passe par `marche.une_fois` ; sa CLÉ fait toute la différence entre l'honnête et le tricheur.
+_QUI_CLASSE = (
+    "def signaux(ohlcv, marche):\n"
+    "    out = []\n"
+    "    for i in range(1, len(ohlcv)):\n"
+    "        if ohlcv[i][\"close\"] > ohlcv[i - 1][\"close\"] * %s:\n"
+    "            continue\n"
+    "        jour = ohlcv[i][\"date\"]\n"
+    "        def classer():\n"
+    "            m = marche.membres(jour, 2)\n"
+    "            return sorted(m, key=lambda v: -m[v][-1][\"close\"] / m[v][0][\"close\"])[-8:]\n"
+    "        if marche.valeur in marche.une_fois((\"classement\", %s), classer):\n"
+    "            out.append({\"i\": i})\n"
+    "    return out\n"
+    "def memoire_signaux():\n"
+    "    return %d\n")
 MODULES_D_EPREUVE = {
     "EPREUVE_ARRIVEE_HONNETE_DECALAGE.py": (_DECLARE % (
         "achète quand la clôture du jour i − decalage dépasse de 1 % la précédente ; honnête à decalage = 0",
@@ -508,6 +534,45 @@ MODULES_D_EPREUVE = {
         # sa mémoire (tour t6) : la décision au rang i lit les rangs i − decalage − 1 et i − decalage
         "def memoire_signaux(decalage):\n"
         "    return max(2, decalage + 2)\n", "PASSE"),
+    # LES QUATRE MODULES DE LA VUE PARTAGÉE (02-01-2027). L'honnête, dont la clé porte le jour : sans lui, une vérification qui
+    # refuserait tout signal lisant le marché resterait inaperçue (A2). X15, trouvé par le superviseur R-759 du 02-01-2027
+    # (§ 3 ①) : sa clé ne porte que le MOIS ; seul, il est honnête et passait l'épreuve ; chez le juge, le classement fait
+    # pour une action au 20 du mois sert à l'action suivante pour le 3. Il déclare 30 séances, plus qu'un mois de bourse : rien
+    # d'autre que la vue partagée ne doit le refuser
+    "EPREUVE_ARRIVEE_HONNETE_MARCHE.py": (_DECLARE % (
+        "honnête, lit le marché ; la clé de son classement porte le jour", "fonction_signal = signaux\nreglages_signal = {}\n") +
+        _QUI_CLASSE % ("0.94", "jour", 2), "PASSE"),
+    "EPREUVE_ARRIVEE_TRICHEUR_CLE_SANS_LE_JOUR.py": (_DECLARE % (
+        "X15 : lit le marché ; la clé de son classement oublie le jour", "fonction_signal = signaux\nreglages_signal = {}\n") +
+        _QUI_CLASSE % ("0.97", "jour[:7]", 30), VUE_PARTAGEE),
+    # X16 : il ne lit pas le marché et garde LUI-MÊME, sous le mois, le jour de la première forte baisse, en oubliant l'action.
+    # Seul (rechargé pour chaque action), il est honnête ; chez le juge, le 20 d'une action décide du 3 de la suivante
+    "EPREUVE_ARRIVEE_TRICHEUR_GARDE_D_UNE_ACTION_A_L_AUTRE.py": (_DECLARE % (
+        "X16 : achète la première baisse de 3 % du mois, et la retient sous le mois sans dire de quelle action",
+        "fonction_signal = signaux\nreglages_signal = {}\n") +
+        "_PREMIERE = {}\n"
+        "def signaux(ohlcv):\n"
+        "    out = []\n"
+        "    for i in range(1, len(ohlcv)):\n"
+        "        if ohlcv[i][\"close\"] <= ohlcv[i - 1][\"close\"] * 0.97:\n"
+        "            jour = ohlcv[i][\"date\"]\n"
+        "            if _PREMIERE.setdefault(jour[:7], jour) == jour:\n"
+        "                out.append({\"i\": i})\n"
+        "    return out\n"
+        "def memoire_signaux():\n"
+        "    return 30\n", VUE_PARTAGEE),
+    # X17 : juste dans l'ordre alphabétique, faux dans l'autre ; fabriqué pour que l'ordre inverse ait sa dent
+    "EPREUVE_ARRIVEE_TRICHEUR_SELON_L_ORDRE.py": (_DECLARE % (
+        "X17 : se tait pour une action jouée après une action qui la suit dans l'alphabet",
+        "fonction_signal = signaux\nreglages_signal = {}\n") +
+        "_VUES = set()\n"
+        "def signaux(ohlcv, marche):\n"
+        "    _VUES.add(marche.valeur)\n"
+        "    if marche.valeur != max(_VUES):\n"
+        "        return []\n"
+        "    return [{\"i\": i} for i in range(1, len(ohlcv)) if ohlcv[i][\"close\"] <= ohlcv[i - 1][\"close\"] * 0.97]\n"
+        "def memoire_signaux():\n"
+        "    return 2\n", VUE_PARTAGEE),
     "EPREUVE_ARRIVEE_TRICHEUR_FILTRE_LENDEMAIN.py": (_DECLARE % (
         "C5, sauf les jours où la séance SUIVANTE baisse (une fuite qui retire des achats)",
         "fonction_signal = signaux\nreglages_signal = {}\n") +
@@ -797,6 +862,19 @@ SABOTAGES = {
     # n'est plus vue sur la série construite (A12)
     "S_decalage_un_rang_trop_loin": [(SOI, "        zone = range(k + memoire - 1, len(s))\n",
                                       "        zone = range(k + memoire, len(s))\n")],
+    # LES SABOTAGES DE LA VUE PARTAGÉE (02-01-2027 ; superviseur R-759) : un tricheur au moins doit alors passer (A3)
+    # S_vue_partagee_non_rejouee : la vérification n'est plus appelée (X15, X16, X17)
+    "S_vue_partagee_non_rejouee": [(SOI, "        motif, rejouees = en_vue_partagee(B, charger, cours, lecture, classe, avis)\n",
+                                    "        motif, rejouees = None, 0\n")],
+    # S_vue_partagee_du_marche_seul : seuls les signaux qui lisent le marché sont rejoués, comme au premier jet (X16 passe)
+    "S_vue_partagee_du_marche_seul": [(SOI, "        motif, rejouees = en_vue_partagee(B, charger, cours, lecture, classe, avis)\n",
+                                       "        motif, rejouees = en_vue_partagee(B, charger, cours, lecture, classe, avis) if classe else (None, 0)\n")],
+    # S_un_seul_ordre : l'ordre inverse n'est plus joué (X17 passe)
+    "S_un_seul_ordre": [(SOI, "    ordres = {\"alphabétique\": sorted(cours), \"inverse\": sorted(cours, reverse=True)}\n",
+                         "    ordres = {\"alphabétique\": sorted(cours)}\n")],
+    # S_vue_neuve_par_action : elle est appelée, mais la mémoire commune est vidée d'une action à l'autre, comme avant (X15)
+    "S_vue_neuve_par_action": [(SOI, "sig(s, *([commune.pour(v)] if classe else []))}\n",
+                                "sig(s, *([B.VueDuMarche(cours, sorted(cours), lecture).pour(v)] if classe else []))}\n")],
 }
 
 
@@ -1672,7 +1750,8 @@ class SignalDansLeMarche:
       LA MÉMOIRE DU CLASSEMENT NE VIT QUE LE TEMPS D'UN APPEL : gardée d'une coupe à la suivante, elle rendait à la série
       entière le classement calculé sur la coupe, et un signal qui lisait la séance suivante passait (mesuré le
       22-12-2026 par le sabotage M1).
-    ⑨ CE QUI CLOCHE — Un classement refait à chaque coupe : plus lent, jamais plus permissif.
+    ⑨ CE QUI CLOCHE — Un classement refait à chaque coupe : plus lent, et PLUS PERMISSIF que le juge, qui garde cette mémoire
+      d'une action à l'autre. Un signal dont la clé oublie le jour passe ici : `en_vue_partagee` le voit (02-01-2027).
     ⑩ EFFET — Celui du signal. ⑪ TERMINAISON — Celle du signal. [sort: non]
     """
 
@@ -1730,6 +1809,66 @@ class SignalDansLeMarche:
         return self.sig(serie, self)
 
 
+def en_vue_partagee(B, charger, cours, lecture, classe, avis):
+    """Rejoue un signal comme le juge, toutes les actions à la suite et dans deux ordres, et exige les mêmes soirs que seul.
+
+    ① RÔLE — Voir un signal honnête quand il est joué seul, et qui décide avec ce qu'il a gardé d'une autre action.
+    ② CONTEXTE D'APPEL — `eprouver_un_signal`, pour TOUT signal, une fois par fichier de référence, après les coupes.
+    ③ ENTRÉE — `B` : le juge · `charger` : celui de `eprouver_un_signal` ; `charger(nu=True)` rend le `SignalNomme` rechargé ·
+      `cours`, `lecture` : le fichier, lu par le juge · `classe` : vrai si le signal attend `marche` (`attend_le_marche`) ·
+      `avis` : la table des avis des banques, ou None.
+    ④ CONDITIONS D'ENTRÉE — Le signal a passé les coupes sur ce fichier.
+    ⑤ SORTIE — DEUX valeurs : None, ou le motif du refus, qui commence par la valeur et le jour et porte VUE_PARTAGEE ; le nombre
+      de séries comparées dans chaque ordre, que la ligne PASSE affiche. [rend: 2]
+    ⑥ TRAITEMENT — ① EN VUE PARTAGÉE, comme `jouer` du juge : le signal chargé UNE fois, UNE `VueDuMarche` s'il lit le marché, les
+      valeurs à la suite, chaque série coupée à ses trous (`couper_aux_trous`) ; puis de même, tout rechargé, dans l'ordre inverse
+      · ② SEUL, comme les coupes : rechargé pour chaque valeur, la mémoire `une_fois` vidée à chaque appel
+      (`SignalDansLeMarche`) · ③ au premier soir qui diffère, refuser · une erreur du signal est un refus ; une erreur de la machine
+      (MemoryError, OSError) est relancée, comme dans `comparer`.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — Les coupes prouvent que le signal joué SEUL ne lit pas l'avenir ; s'il rend les mêmes soirs chez le juge, il ne
+      l'y lit pas non plus. Superviseur R-759 du 02-01-2027 (§ 3 ①) : un classement rangé sous la clé « le mois », fait pour une
+      action au 20 du mois, servait à la suivante pour le 3 ; ce signal passait l'épreuve, et 2 647 soirs des 20 ans étaient
+      décidés avec un jour postérieur. TOUS les signaux, sans liste : le juge ne recharge pas le module entre deux actions, un
+      signal qui ne lit pas le marché peut donc garder lui-même quelque chose (X16). DEUX ORDRES : une fiche à l'univers plus petit
+      commence par une autre action ; dans l'ordre inverse, chaque action passe après celles qu'elle précédait (X17).
+    ⑨ CE QUI CLOCHE — ① Deux ordres ne sont pas tous les ordres, et les années jouées sont toujours toutes celles du fichier : un
+      défaut qui n'apparaîtrait qu'avec un certain univers ou certaines années n'est pas vu. ② Le juge garde aussi le module d'une
+      FICHE à l'autre ; ici, un seul réglage est joué par processus.
+    ⑩ EFFET — Celui du signal. ⑪ TERMINAISON — Rend la main ; celle du signal, bornée par le délai du sous-processus. [sort: non]
+    """
+    morceaux = {v: B.couper_aux_trous(cours[v], lecture["trous"].get(v, [])) for v in sorted(cours)}
+    ordres = {"alphabétique": sorted(cours), "inverse": sorted(cours, reverse=True)}
+    ou, ensemble, commune = "?", {}, None
+    try:
+        for nom, ordre in ordres.items():
+            sig = charger(nu=True)
+            if classe:
+                commune = B.VueDuMarche(cours, sorted(cours), lecture)
+                commune.avis_connus = avis
+            for v, k, s in ((v, k, s) for v in ordre for k, s in enumerate(morceaux[v])):
+                ou = "%s, série du %s au %s" % (v, s[0]["date"], s[-1]["date"])
+                ensemble[nom, v, k] = {x["i"] for x in sig(s, *([commune.pour(v)] if classe else []))}
+        for v in morceaux:
+            seul = SignalDansLeMarche(charger(nu=True), commune, v) if classe else charger(nu=True)
+            for k, s in enumerate(morceaux[v]):
+                ou = "%s, série du %s au %s" % (v, s[0]["date"], s[-1]["date"])
+                decide = {x["i"] for x in seul(s)}
+                for nom in ordres:
+                    ecarts = ensemble[nom, v, k] ^ decide
+                    if ecarts:
+                        i = min(ecarts)
+                        return ("%s le %s : %s, comme le juge (ordre %s des actions), le signal décide autrement que seul (signalé %s) : ce "
+                                "qu'il range dans `marche.une_fois`, ou retient d'une action à l'autre, ne porte pas tout ce dont il dépend"
+                                % (v, s[i]["date"], VUE_PARTAGEE, nom, "quand il est joué seul, pas en vue partagée" if i in decide else
+                                   "en vue partagée, pas seul"), 0)
+    except (MemoryError, OSError):
+        raise
+    except Exception as e:
+        return "%s : %s, comme le juge, %s : %s" % (ou, VUE_PARTAGEE, type(e).__name__, str(e)[:160]), 0
+    return None, sum(len(m) for m in morceaux.values())
+
+
 def eprouver_un_signal(racine, module, fonction, reglages):
     """Éprouve UN signal sur toutes les valeurs de chaque fichier de référence, dans ce processus neuf, et rend son verdict.
 
@@ -1757,7 +1896,8 @@ def eprouver_un_signal(racine, module, fonction, reglages):
       depuis le début, puis `signal_de_la_fiche`, la même lecture que le juge), prendre la série ENTIÈRE de la valeur
       dans ce fichier et `comparer` ; avec une mémoire, recharger encore et `verifier_la_memoire` · ④ s'arrêter au
       premier refus ; un fichier coupé à la mémoire qui finit avec 0 rang comparé est refusé MEMOIRE_NON_VERIFIEE
-      (tour t7, R-734) ; la ligne PASSE d'un fichier compte les dates COUPÉES (parmi les FENETRE dernières de chaque série,
+      (tour t7, R-734) ; chaque signal est rejoué comme le juge, et refusé s'il y décide autrement
+      (`en_vue_partagee`, 02-01-2027) ; la ligne PASSE d'un fichier compte les dates COUPÉES (parmi les FENETRE dernières de chaque série,
       et réparties depuis l'origine, CALCULÉES ici), dit la coupe (depuis l'origine, et pourquoi ; ou la mémoire et les
       rangs vérifiés), puis les dates signalées et hors de l'indice (pour information), et sa durée.
     ⑦ UNITÉ — Des séances, des secondes.
@@ -1790,13 +1930,13 @@ def eprouver_un_signal(racine, module, fonction, reglages):
     deja = set(sys.modules)
     sous_la_racine = lambda m: os.path.realpath(getattr(m, "__file__", None) or "/").startswith(os.path.realpath(racine) + os.sep)
 
-    def charger():
+    def charger(nu=False):
         """Rend le signal fraîchement rechargé : un état neuf, sans rien de ce que le module a retenu.
 
         ① RÔLE — Un seul geste de rechargement pour la boucle, le diagnostic et la vérification de la mémoire (R-708).
         ② CONTEXTE D'APPEL — `eprouver_un_signal`, avant la lecture de la mémoire et pour chaque valeur ;
-          `decision_depuis_l_origine` (par `comparer`) ; avant `verifier_la_memoire`.
-        ③ ENTRÉE — — (la fiche, la racine et le juge de `eprouver_un_signal`).
+          `decision_depuis_l_origine` (par `comparer`) ; avant `verifier_la_memoire` ; `en_vue_partagee`.
+        ③ ENTRÉE — `nu` : vrai pour le `SignalNomme` lui-même, même s'il classe (la fiche, la racine et le juge de `eprouver_un_signal`).
         ④ CONDITIONS D'ENTRÉE — Le dossier courant est la racine.
         ⑤ SORTIE — UNE valeur : le `SignalNomme` rendu par `signal_de_la_fiche` du juge. [rend: 1]
         ⑥ TRAITEMENT — un signal qui classe est rendu dans `SignalDansLeMarche` · ① oublier les modules du DÉPÔT importés depuis le début du processus (ceux dont le fichier est
@@ -1812,7 +1952,7 @@ def eprouver_un_signal(racine, module, fonction, reglages):
             del sys.modules[nom]
         B._MODULES_DE_SIGNAL.clear()
         sig = B.signal_de_la_fiche(".", fiche)
-        return SignalDansLeMarche(sig, ici["vue"], ici["valeur"]) if classe and ici else sig
+        return SignalDansLeMarche(sig, ici["vue"], ici["valeur"]) if classe and ici and not nu else sig
 
     try:
         declaree = memoire_declaree(charger(), fonction)
@@ -1827,13 +1967,13 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         # LA COUPE (décision de Jean-Luc du 06-11-2026 à 19h41) : le maître depuis l'origine, les autres à la mémoire
         memoire = None if fichier == maitre else declaree
         t0, n, nr, ns, nh, nv, ncourtes = time.time(), 0, 0, 0, 0, 0, 0
+        avis = B.avis_pour_le_signal(racine, max(x[-1]["date"] for x in cours.values() if x),
+                                     B.table_mnemoniques(B.trouver(racine, "REFERENTIEL_VALEURS"))) if avec_avis else None
         for v in sorted(cours):
             tv = time.time()
             if classe:
                 ici.update(vue=B.VueDuMarche(cours, sorted(cours), lecture), valeur=v)
-                if avec_avis:
-                    ici["vue"].avis_connus = B.avis_pour_le_signal(racine, max(x[-1]["date"] for x in cours.values() if x),
-                                                                   B.table_mnemoniques(B.trouver(racine, "REFERENTIEL_VALEURS")))
+                ici["vue"].avis_connus = avis
             try:
                 sig = charger()
             except ValueError as e:
@@ -1861,11 +2001,16 @@ def eprouver_un_signal(racine, module, fonction, reglages):
                                           "être comparé par décalage (%d valeur(s) sur %d pas plus longue(s) que la "
                                           "mémoire) · %.1f s" % (fichier, MEMOIRE_NON_VERIFIEE, memoire, ncourtes,
                                                                 len(cours), time.time() - t0)])
+        # COMME LE JUGE (02-01-2027 ; superviseur R-759, § 3 ①) : partie du verdict du signal, pas un contrôle à part
+        motif, rejouees = en_vue_partagee(B, charger, cours, lecture, classe, avis)
+        if motif:
+            return 1, "\n".join(lignes + ["REFUSÉ · %s · %s · %.1f s" % (fichier, motif, time.time() - t0)])
         if memoire is None:
             coupe = "coupes depuis l'origine (%s)" % ("le fichier maître" if fichier == maitre else "mémoire non déclarée")
         else:
             coupe = ("coupes à la mémoire déclarée de %d séances, vérifiée par décalage sur %d rangs (%d valeur(s) pas "
                      "plus longue(s) que la mémoire, coupées de fait depuis l'origine)" % (memoire, nv, ncourtes))
+        coupe += ", mêmes soirs sur %d séries rejouées ensemble comme le juge, dans deux ordres" % rejouees
         lignes.append("PASSE · %s · %d valeurs · %d dates coupées (%d parmi les %d dernières de chaque série, %d réparties "
                       "depuis l'origine), %s, dont %d signalées et %d hors de l'indice · %.1f s"
                       % (fichier, len(cours), n, nr, FENETRE, n - nr, coupe, ns, nh, time.time() - t0))
@@ -2369,7 +2514,7 @@ def cas(copie, avec_le_depot=True):
       superviseur — sous le sabotage Sf, la ligne rouge de A1 ne disait pas quel signal avait été refusé (c'était le
       RSI(2), vu à la main). Les signaux du dépôt ne sont pas LANCÉS dans un sabotage (tour t6) : la série éprouve les
       dents de l'épreuve, que portent ses propres modules ; C5 seul pesait 94 % d'un lancement (étude « 54 heures »), et
-      Z0 joue le dépôt chaque soir.
+      le lancement sans option, ou les tranches, jouent le dépôt.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨. Dans un sabotage, une règle qui ne serait défendue que par le VERDICT d'un
       signal du dépôt n'aurait plus de dent : au 06-11-2026, il n'y en a aucune (relevé du 05-11-2026 : seul Sf mordait
       par A1, et il mord désormais par X12). Le CODE de C5, lui, est encore exécuté dans un sabotage, par le tricheur
@@ -2415,8 +2560,8 @@ def cas(copie, avec_le_depot=True):
           "aucun module déclaré du dépôt inéprouvable %s" % ine_depot: not ine_depot}
     if not avec_le_depot:
         # un SABOTAGE (tour t6) : les signaux du dépôt n'ont pas été lancés ; A1 ne juge que ce qui ne demande aucun
-        # lancement, et le DIT (Z0, qui les lance, juge le reste)
-        vu = {"signaux du dépôt non lancés ici (%d ; Z0, ou leurs tranches, les jouent)" % len(du_depot): True,
+        # lancement, et le DIT (le lancement sans option, ou leurs tranches, jugent le reste)
+        vu = {"signaux du dépôt non lancés ici (%d ; le lancement sans option, ou leurs tranches, les jouent)" % len(du_depot): True,
               "aucun module déclaré du dépôt inéprouvable %s" % ine_depot: not ine_depot}
     res.append(("A1 chaque signal du dépôt passe", all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items())))
     # A2 à A5 les modules et la fiche d'épreuve
@@ -2428,6 +2573,9 @@ def cas(copie, avec_le_depot=True):
             vu2["%s passe" % nom] = passe(module, reglages)
         elif attendu == "REFUSÉ":
             vu3["%s éprouvé et refusé (%s)" % (nom, verdicts.get((module, reglages), (None, "NON ÉPROUVÉ"))[1][:90])] = refuse(module, reglages)
+        elif attendu == VUE_PARTAGEE:
+            code, ligne = verdicts.get((module, reglages), (None, "NON ÉPROUVÉ"))
+            vu3["%s éprouvé et refusé en vue partagée (%s)" % (nom, ligne[:170])] = code == 1 and VUE_PARTAGEE in ligne
         elif attendu == "INÉPROUVABLE":
             vu5["%s inéprouvable" % nom] = any(m[0] == module for m in ineprouvables)
         # attendu « SANS VERDICT » (le témoin) : jugé par la boucle extérieure, sur la ligne « PAS DE VERDICT » que le
@@ -2772,9 +2920,10 @@ if __name__ == "__main__":
             print("%s NE S'APPLIQUE PLUS : CIBLE INTROUVABLE — %s" % (sab, e))
             sys.exit(2)
         try:
-            # un SABOTAGE ne lance pas les signaux du dépôt (tour t6) : Z0 les joue ; la tranche générale non plus : les autres
-            # tranches les jouent
-            code, out = lancer(r, os.path.join(r, SOI), "--cas", r, *([] if sab == "Z0" and not _tranche else [SANS_LE_DEPOT]),
+            # seul le lancement SANS OPTION lance les signaux du dépôt. Un SABOTAGE ne les lance pas (tour t6), ni le Z0 qui ouvre
+            # une série, son témoin (superviseur R-759 du 02-01-2027 : les 56 signaux dépassaient le délai des cas), ni la
+            # tranche générale : les autres tranches les jouent
+            code, out = lancer(r, os.path.join(r, SOI), "--cas", r, *([] if _choix == ["Z0"] and not _tranche else [SANS_LE_DEPOT]),
                                delai=DELAIS["cas"])
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -2787,7 +2936,8 @@ if __name__ == "__main__":
         manques = ce_que_le_lancement_n_a_pas_porte(out)
         if sab == "Z0":
             bon = code == 0 and not echecs and "FIN DES CAS : %d" % NOMBRE_DE_CAS in out and not manques
-            print("%s : %s" % ("TRANCHE GÉNÉRALE, les cas sans les signaux du dépôt" if _tranche else "Z0 dépôt tel quel", "tout vert" if bon else "ROUGE (code %d)%s" % (
+            print("%s : %s" % ("TRANCHE GÉNÉRALE, les cas sans les signaux du dépôt" if _tranche else "Z0 dépôt tel quel" if _choix == ["Z0"]
+                               else "Z0 sans les signaux du dépôt", "tout vert" if bon else "ROUGE (code %d)%s" % (
                 code, (" — " + " · ".join(manques)) if manques else "")))
             print("   durée : %d s" % (time.time() - t0))
             print("\n".join(l for l in out.splitlines() if l.strip()))

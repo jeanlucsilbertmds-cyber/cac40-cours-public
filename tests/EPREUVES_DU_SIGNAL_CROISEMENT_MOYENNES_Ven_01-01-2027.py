@@ -71,7 +71,9 @@ def mains(m, J, cours):
          ("égalité ce soir : rien", cas([6, 3, 3, 3, 3], 1, 3), []),
          ("2 et 4 séances, deux passages", cas([8, 8, 4, 4, 8, 8, 4, 4, 8, 8], 2, 4), [5, 9]),
          ("premier soir calculable au-dessus : pas un passage", cas([1, 2, 3], 1, 3), []),
-         ("la veille manque : le passage est perdu", cas([12, 9, 9, None, 12, 13], 2, 3, 0.5), [])]
+         ("la veille manque : le passage est perdu", cas([12, 9, 9, None, 12, 13], 2, 3, 0.5), []),
+         # superviseur R-759 du 02-01-2027 (R5) : après un long trou, la veille n'a pas assez de séances ; son état est inconnu
+         ("la veille est inconnue après un long trou : pas un passage", cas([5, 5, 5] + [None] * 17 + [1, 2, 9], 1, 3, 1), [])]
     s = [b for b in cours["TOTALENERGIES"] if b["date"] >= "2001-06-01"][:1000]
     moy = lambda k, n: sum(b["close"] for b in s[k - n + 1:k + 1]) / n
     vrais = [s[k]["date"] for k in range(200, 1000) if moy(k, 50) > moy(k, 200) and moy(k - 1, 50) <= moy(k - 1, 200)]
@@ -92,7 +94,7 @@ SABOTAGES = {
     "S5 courte trop longue d'une séance": ("for n in (courte, longue))", "for n in (courte + 1, longue))", "E1", "CROISEMENT-50-200"),
     "S6 lit l'avenir": ("F.moyenne(serie, k, seances,", "F.moyenne(serie, min(k + 1, len(serie.dates) - 1), seances,", "E4", "CROISEMENT-50-200"),
     "S7 commun : veille manquante admise": ("or serie.dates[k - 1] != seances[-2]\n", "\n", "E3", "CROISEMENT-50-200", "commun"),
-    "S8 commun : veille inconnue prise pour fausse": ("etat(k - 1, seances[:-1]) is not False", "etat(k - 1, seances[:-1])", "E1",   # E3 : le raccourci l'écarte déjà (02-01-2027)
+    "S8 commun : veille inconnue prise pour fausse": ("etat(k - 1, seances[:-1]) is not False", "etat(k - 1, seances[:-1])", "E3",
                                                       "CROISEMENT-50-200", "commun"),
     "S9 commun : moyenne sur la durée et non sur les cours présents": ("/ (k + 1 - d)\n", "/ nombre\n", "E1", "CROISEMENT-50-200", "commun"),
 }

@@ -450,7 +450,8 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
       motif : l'épreuve ne joue que les réglages de la fiche · ③ rapporter les résultats de l'épreuve EPREUVE_D_ARRIVEE, d'un seul
       tenant et en tranches · ④ du plus
       récent au plus ancien, garder le premier qui PARLE de ce signal : même code du signal à sa pointe jouée (modules d'aide compris), et une ligne pour ces
-      réglages. Refusé → motif. Passé d'un seul tenant, et l'épreuve entière verte → « ». Passé dans une tranche ALLÉE AU BOUT, et la
+      réglages. Refusé → motif ; refusé sur une version effacée depuis → motif aussi, qui le dit (02-01-2027) : il faut une preuve plus
+      récente. Passé d'un seul tenant, et l'épreuve entière verte → « ». Passé dans une tranche ALLÉE AU BOUT, et la
       tranche générale verte sur LA MÊME version jouée (son passage le plus récent) → « », même si cette tranche est rouge pour un
       AUTRE signal. Passé autrement → ne prouve rien, le précédent est regardé · ⑤ aucun → motif, avec ce qu'il faut envoyer ; une épreuve verte pour ces réglages, mais jouée sur une
       version effacée depuis, est dite : son code ne peut plus être comparé.
@@ -459,6 +460,8 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
       prochaine vérification n'avait pas été éprouvé ; le 31-12-2026, l'épreuve des règles du livre a fini vert APRÈS leur calcul.
       Les tranches (02-01-2027, DR-2) : 56 signaux d'un seul tenant dépassent le délai, et un seul signal en échec bloquait toutes
       les stratégies. Chaque signal tourne dans un processus à lui : l'échec d'un voisin ne dit rien de lui.
+      Le refus sur une version effacée (superviseur R-759, 02-01-2027, § 3 ①) était ignoré en silence, et une preuve verte plus ancienne
+      suffisait : rien ne dit que le code refusé n'est pas celui d'aujourd'hui.
     ⑨ CE QUI CLOCHE — ① Le juge, le lecteur des cours et les cours eux-mêmes peuvent avoir changé depuis l'épreuve : seul le code du signal est
       comparé. ② La certification de nuit joue la même épreuve, mais son résultat n'est pas lu ici. ③ Les limites de l'épreuve elle-même
       (son en-tête, ⑨) restent. ④ Une stratégie jouée sur la machine (exception écrite, A-1696) ne passe pas par ici.
@@ -515,11 +518,13 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
         sortie = [l.strip() for l in lecteur("refs/remotes/origin/epreuves-longues/%d/%s" % (passage, code))(
             "%s/%d/%s/SORTIE.txt" % (T.RES.DOSSIER_DES_RESULTATS, passage, code)).splitlines()]
         dits = [suite for l, suite in zip(sortie, sortie[1:]) if l.startswith(debut)]
+        if any(not d.startswith("-> code 0 · PASSE") for d in dits):
+            return "« ne voit pas l'avenir » ROUGE pour ce signal (passage %d)%s : %s" % (passage, "" if connue else (
+                ", sur une version qui n'existe plus ; son code ne peut pas être comparé, une preuve plus ancienne ne suffit donc pas ; envoyer "
+                "l'épreuve %s (ses tranches), puis remettre la stratégie en file" % EPREUVE_D_ARRIVEE), dits[-1][:200])
         if not connue:
             effacees += [passage] if dits and rendu.get("code_de_sortie") == 0 else []
             continue
-        if any(not d.startswith("-> code 0 · PASSE") for d in dits):
-            return "« ne voit pas l'avenir » ROUGE pour ce signal (passage %d) : %s" % (passage, dits[-1][:200])
         if code == EPREUVE_D_ARRIVEE:
             if dits and rendu.get("code_de_sortie") == 0:
                 return ""

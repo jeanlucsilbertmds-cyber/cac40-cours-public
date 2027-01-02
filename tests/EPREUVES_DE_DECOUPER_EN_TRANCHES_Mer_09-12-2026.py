@@ -26,7 +26,7 @@ tranches dont la réunion, telle que le VRAI programme la montre, est exactement
   liste reçue intacte · D2 les refus : K = N, K = -1, N = 0, booléens → TrancheRefusee ; « --tranche » sans ses deux
   mots, avec « x », ou donnée deux fois → TrancheRefusee ; tranche vide → TrancheRefusee par `choisir_la_tranche` ;
   sans l'option → (None, None, arguments intacts) ; avec → les trois mots retirés · D3 les familles : chaque
-  programme de la table dont le texte nomme « DECOUPER_EN_TRANCHES » (propriété, pas liste de noms) doit être le
+  programme de la table dont le texte appelle la découpe par rang (MARQUES ; propriété, pas liste de noms) doit être le
   chemin d'une FAMILLE (« tranches » = N ≥ 2, arguments « --tranche {k} {n} » qui se suivent) ; pour chaque k de 0 à
   N-1, le programme est lancé en sous-processus avec les arguments de la table (« {copie} », « {k} », « {n} »
   remplacés comme FABRIQUER_LE_CIRCUIT_PUBLIC le fait) plus « --montrer-la-tranche », doit sortir en 0 et imprimer
@@ -63,10 +63,10 @@ import tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
 MODULE = "programmes/DECOUPER_EN_TRANCHES.py"
 TABLE = "tests/LANCEMENT_DES_EPREUVES.json"
-# Un programme dont le texte porte cet appel se sert de la découpe PAR RANG (propriété). Jusqu'au 02-01-2027, la marque était le nom du
+# Un programme dont le texte porte un de ces appels se sert de la découpe PAR RANG (propriété). Jusqu'au 02-01-2027, la marque était le nom du
 # module ; depuis DR-2, l'épreuve d'arrivée des signaux y prend la seule lecture de « --tranche K N » et la ligne de fin, et répartit des
 # SIGNAUX par durée, pas des sabotages : tests/EPREUVES_DES_TRANCHES_DE_L_ARRIVEE_Sam_02-01-2027.py l'éprouve.
-MARQUE = "choisir_la_tranche("
+MARQUES = ("choisir_la_tranche(", "elements_de_la_tranche(")
 
 SABOTAGES = [
     ("SA un élément retiré", MODULE, "    return [x for i, x in enumerate(elements) if i % n == k]",
@@ -217,7 +217,7 @@ def les_cas(racine):
         familles = [(code, e) for code, e in table.items() if isinstance(e, dict) and isinstance(e.get("tranches"), int)]
         chemins = sorted({e["chemin"] for e in table.values() if isinstance(e, dict) and "chemin" in e})
         decoupes = [c for c in chemins if os.path.isfile(os.path.join(racine, c))
-                    and MARQUE in open(os.path.join(racine, c), encoding="utf-8").read()]
+                    and any(m in open(os.path.join(racine, c), encoding="utf-8").read() for m in MARQUES)]
         hors.extend(code for code, e in familles if e["chemin"] not in decoupes)
         if not decoupes:
             return False, "aucun programme de la table ne se sert de la découpe : rien d'éprouvé (R-734)"
