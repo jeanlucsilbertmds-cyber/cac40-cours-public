@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Tri,TriNomInstable,TestDArrivee,CircuitSeries,CopieBoucles,StochRemontee,Carte,SoirSansLigne,SoirDecide,MessageDuSoir,MoulCompo,MoulEssaiT0,ChaineC5,Relais,EnvoiEpreuves,DossierLancement,VenteReglable
+pointe=f0e4f643467f5e6db57325fdc9d4a9930f5423e7
