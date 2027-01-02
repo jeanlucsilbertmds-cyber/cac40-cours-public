@@ -571,7 +571,7 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
                          "que l'épreuve d'aujourd'hui le refuse aussi : elle a changé depuis") if connue else "que ce code refusé soit celui d'aujourd'hui",
                         EPREUVE_D_ARRIVEE, refus[-1][:400]))
         if any(not d.startswith("-> code 0 · PASSE") for d in dits):
-            sans_verdict.append((passage, dits[-1][:120]))     # un délai, une panne : ni refus ni preuve, le précédent est regardé
+            sans_verdict.append((passage, dits[-1][:120]))     # un délai, une panne, un signal non jouable : ni refus ni preuve, le précédent est regardé
             continue
         if not connue:
             effacees += [passage] if rendu.get("code_de_sortie") == 0 else []
@@ -594,7 +594,9 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
                % effacees[0] if effacees else "")
             + (" — une épreuve verte existe (passage %d), mais l'épreuve elle-même a changé depuis : elle ne contrôlait pas tout ce qu'elle contrôle "
                "aujourd'hui" % anciennes[0] if anciennes else "")
-            + (" — l'essai du passage %d n'a pas rendu de verdict (délai ou panne) : %s" % sans_verdict[0] if sans_verdict else ""))
+            + (" — l'essai du passage %d n'a pas rendu de verdict (%s) : %s" % (
+                sans_verdict[0][0], "le juge ne peut pas jouer ce signal" if "NON JOUABLE" in sans_verdict[0][1] else "délai ou panne", sans_verdict[0][1])
+               if sans_verdict else ""))
 
 
 def ou_jouer(racine, clone=None, sid=None, essai=None):

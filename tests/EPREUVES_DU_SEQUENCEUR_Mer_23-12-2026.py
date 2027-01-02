@@ -1249,6 +1249,8 @@ def c26(M):
             muet = (3, {"code": 2, "dits": {A: dit}, "passage": 950, "pointe": pointe})
             essai("sans verdict après une preuve : %s" % dit, "", (0, {}), (3, {}), muet)
             essai("sans verdict, seul : %s" % dit, "n'a pas rendu de verdict (délai ou panne)", (0, {}), muet)
+    essai("non jouable n'est pas une panne", "n'a pas rendu de verdict (le juge ne peut pas jouer ce signal)", (0, {}), (3, {
+        "code": 2, "dits": {A: "-> code 3 · NON JOUABLE · ValueError : réglage inconnu"}}))
     essai("ce signal refusé, ce qui est prouvé", "dans son code d'aujourd'hui. NON PROUVÉ : qu'il lise l'avenir, si le refus", (0, {}), (3, {"code": 1, "dits": {A: refuse}}))
     # l'épreuve a changé depuis la preuve ; un texte changé ne compte pas ; une preuve neuve suffit
     for geste, attendu in ((lambda x: x + "\nCONTROLE_AJOUTE = 1\n", "mais l'épreuve elle-même a changé depuis"), (lambda x: x + "\n# un commentaire\n", "")):

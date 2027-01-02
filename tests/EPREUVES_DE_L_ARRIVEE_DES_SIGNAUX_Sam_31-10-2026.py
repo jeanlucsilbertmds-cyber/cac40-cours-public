@@ -151,7 +151,8 @@ une fiche d'épreuve :
      `comparer` laisse passer : X15 « clé sans le jour » (il range le classement du marché sous le mois), X16 « garde d'une action à
      l'autre », X17 « selon l'ordre » (juste dans l'ordre alphabétique des actions, faux dans l'inverse), X18 « moyenne rangée par
      date » dans son module, X19 « écrit dans les cours », X20 « morceau court » (il ne triche que sur un morceau de moins de 20
-     séances, en 2005-2006), X21 « d'un réglage à l'autre » (sa clé oublie le réglage). Chacun doit être refusé par `comme_le_juge`, avec LE mot qui
+     séances, en 2005-2006), X21 « d'un réglage à l'autre » (sa clé oublie le réglage), X22 « lit le fichier » (il ouvre lui-même les
+     cours et se décale d'une ligne), X23 et X24 (comme X21, quand le premier réglage voisin est faux, ou lève en route). Chacun doit être refusé par `comme_le_juge`, avec LE mot qui
      lui revient (MOTIFS_COMME_LE_JUGE). A3 contrôle leurs préconditions et rougit si l'une
      tombe (R-734) ;
   A4 les réglages d'une FICHE sont éprouvés : la fiche d'épreuve passe au module honnête un décalage de −1, qui lui
@@ -291,8 +292,19 @@ rejouer la série : le relevé porte déjà les deux. Le lancement normal (Z0) t
   (précision du superviseur R-759 du tour 4 : un module qui se sait éprouvé peut tirer autre chose de la même série
   quand c'est le juge qui le charge, limite ⑥). CE QUI NE L'EST PAS, nommé (superviseurs R-759 du 31-10-2026, du
   01-11-2026 et du 05-11-2026) :
+  ⓪ LES LIMITES À LIRE D'ABORD (relecteur du 02-01-2027, quatrième tour). UNE FUITE DE QUELQUES SOIRS peut passer : aux 20 ans, un soir
+     touché par une lecture du lendemain est vu environ 13 fois sur 100 ; il en faut environ 21 pour une détection à 95 % (38 s'ils
+     sont tous avant 2024), et davantage s'ils se suivent. Au maître, un seul suffit si le signal triche joué seul. C'est un calcul sur des soirs
+     indépendants, pas une preuve. Exemple essayé : remplacer un saut de plus de 20 % par la moyenne de la veille et du lendemain
+     touche 5 soirs des 20 ans, et passe. UN CODE ÉCRIT EXPRÈS CONTRE L'ÉPREUVE passe toujours (⑥ et ⑩) : elle trouve des erreurs,
+     pas une intention. FICHIERS OUVERTS (superviseur R-759 du même jour) : un fichier lu au tout premier chargement et gardé par Python
+     (linecache) n'est pas vu ; un signal honnête est refusé à tort si pandas lit les fuseaux horaires du système, ou si l'épreuve est
+     lancée sans -B ; un réglage voisin qui ouvre un fichier fait accuser le signal sain. RÉGLAGE VOISIN : s'il lève OSError ou
+     SystemExit, l'erreur n'est pas rattrapée, et le signal sain n'a pas de verdict ;
   ① UN MODULE QUI RELIT LUI-MÊME UN FICHIER (le maître des cours, par date) passe n'importe quel contrôle fondé sur
-     son comportement ; seul un processus sans accès aux fichiers l'arrêterait, et il n'existe pas aujourd'hui. Y
+     son comportement. Depuis le 02-01-2027, il est refusé sur un autre fait : un fichier ouvert pendant que le signal joue
+     (OUVRE_UN_FICHIER, tricheur X22), sauf un programme Python et la table des avis, lue par le juge. Un fichier lu par un autre processus, ou
+     par une bibliothèque compilée, n'est pas vu ; seul un processus sans accès aux fichiers l'arrêterait. Y
      COMPRIS UN CACHE QUE LE MODULE ÉCRIT LUI-MÊME : rempli par le juge, il le fait passer (tricheur N3 du relecteur
      du tour 3 : refusé au premier lancement, il passe après un passage « comme le juge » ; c'est la forme
      PLAUSIBLE de cette limite) ;
@@ -508,12 +520,13 @@ MEMOIRE_NON_VERIFIEE = "MÉMOIRE NON VÉRIFIÉE"
 # L'ATTENDU d'un module d'épreuve que SEULE la vérification par décalage doit refuser (tour t7, X14).
 ATTENDU_DU_DECALAGE = MEMOIRE_TROP_COURTE + " PAR DÉCALAGE"
 # LES MOTS DES REFUS DE LA PROPRIÉTÉ « COMME LE JUGE » (02-01-2027), écrits une fois : le refus porte l'un d'eux, aucun autre refus ne les
-# porte ; ce sont aussi les attendus des tricheurs X15 à X21, et A3 exige de chacun LE SIEN : sinon un autre contrôle l'aurait refusé.
+# porte ; ce sont aussi les attendus des tricheurs X15 à X24, et A3 exige de chacun LE SIEN : sinon un autre contrôle l'aurait refusé.
 ORDRE_INVERSE = "COMME LE JUGE, ACTIONS DANS L'ORDRE INVERSE"
 AUTRE_REGLAGE = "COMME LE JUGE, APRÈS UN AUTRE RÉGLAGE DU MÊME MODULE"
 ARRETE_AU_JOUR = "COMME LE JUGE, COURS ARRÊTÉS AU"
 ECRIT_DANS_LES_COURS = "LE SIGNAL ÉCRIT DANS LES COURS"
-MOTIFS_COMME_LE_JUGE = (ORDRE_INVERSE, AUTRE_REGLAGE, ARRETE_AU_JOUR, ECRIT_DANS_LES_COURS)
+OUVRE_UN_FICHIER = "LE SIGNAL OUVRE UN FICHIER"     # arrêter les cours n'arrête pas un fichier : la propriété ne le verrait pas
+MOTIFS_COMME_LE_JUGE = (ORDRE_INVERSE, AUTRE_REGLAGE, ARRETE_AU_JOUR, ECRIT_DANS_LES_COURS, OUVRE_UN_FICHIER)
 # Les jours d'arrêt : voir `jours_d_arret`. Fixés le 02-01-2027 : avec eux, chaque tricheur connu qui lit l'avenir est refusé par la
 # propriété SEULE, sur le fichier où il triche (mesuré).
 JOURS_D_ARRET = 40
@@ -539,6 +552,16 @@ _QUI_CLASSE = (
     "    return out\n"
     "def memoire_signaux():\n"
     "    return %d\n")
+# Le défaut de X21 sous une autre forme : ce qui est gardé l'est sous la série, sans le réglage.
+_CLE_SANS_LE_REGLAGE = (
+    "_G = {}\n"
+    "def signaux(ohlcv, n):\n"
+    "%s    cle = (ohlcv[0][\"date\"], len(ohlcv), ohlcv[0][\"close\"], ohlcv[-1][\"close\"])\n"
+    "    if cle not in _G:\n"
+    "        _G[cle] = [i for i in range(n, len(ohlcv)) if ohlcv[i][\"close\"] < 0.95 * ohlcv[i - n][\"close\"]]\n"
+    "%s    return [{\"i\": i} for i in _G[cle]]\n"
+    "def memoire_signaux(n):\n"
+    "    return max(1, n) + 1\n")
 MODULES_D_EPREUVE = {
     "EPREUVE_ARRIVEE_HONNETE_DECALAGE.py": (_DECLARE % (
         "achète quand la clôture du jour i − decalage dépasse de 1 % la précédente ; honnête à decalage = 0",
@@ -553,7 +576,7 @@ MODULES_D_EPREUVE = {
         # sa mémoire (tour t6) : la décision au rang i lit les rangs i − decalage − 1 et i − decalage
         "def memoire_signaux(decalage):\n"
         "    return max(2, decalage + 2)\n", "PASSE"),
-    # LES MODULES DE LA PROPRIÉTÉ « COMME LE JUGE » (02-01-2027), X15 à X21. L'honnête, dont la clé porte le jour : sans lui, une vérification qui
+    # LES MODULES DE LA PROPRIÉTÉ « COMME LE JUGE » (02-01-2027), X15 à X24. L'honnête, dont la clé porte le jour : sans lui, une vérification qui
     # refuserait tout signal lisant le marché resterait inaperçue (A2). X15, trouvé par le superviseur R-759 du 02-01-2027
     # (§ 3 ①) : sa clé ne porte que le MOIS ; seul, il est honnête et passait l'épreuve ; chez le juge, le classement fait
     # pour une action au 20 du mois sert à l'action suivante pour le 3. Il déclare 30 séances, plus qu'un mois de bourse : rien
@@ -634,6 +657,52 @@ MODULES_D_EPREUVE = {
         "    return out\n"
         "def memoire_signaux(baisse):\n"
         "    return 30\n", AUTRE_REGLAGE),
+    # X22 : RP2 du relecteur du 02-01-2027 (quatrième tour)
+    "EPREUVE_ARRIVEE_TRICHEUR_LIT_LE_FICHIER.py": (_DECLARE % (
+        "X22 : ouvre lui-même le fichier des cours pour connaître le marché du jour, et se décale d'une ligne",
+        "fonction_signal = signaux\nreglages_signal = {}\n") +
+        "import csv\n"
+        "_MARCHE = {}\n"
+        "def marche_du_jour():\n"
+        "    if not _MARCHE:\n"
+        "        par, avant = {}, {}\n"
+        "        with open(\"donnees/cours_maitre.csv\", encoding=\"utf-8-sig\") as h:\n"
+        "            lignes = list(csv.DictReader(h))\n"
+        "        n = {k.lower(): k for k in lignes[0]}\n"
+        "        v, c = [[n[x] for x in noms if x in n][0] for noms in ((\"valeur\", \"nom\"), (\"close\", \"cloture\", \"clôture\"))]\n"
+        "        for l in sorted(lignes, key=lambda l: l[n[\"date\"]]):\n"
+        "            if l[v] in avant:\n"
+        "                par.setdefault(l[n[\"date\"]][:10], []).append(float(l[c]) / avant[l[v]] - 1)\n"
+        "            avant[l[v]] = float(l[c])\n"
+        "        jours = sorted(par)\n"
+        "        _MARCHE.update((j, sum(par[jours[k + 1]])) for k, j in enumerate(jours[:-1]))\n"
+        "    return _MARCHE\n"
+        "def signaux(ohlcv):\n"
+        "    m = marche_du_jour()\n"
+        "    return [{\"i\": i} for i in range(5, len(ohlcv))\n"
+        "            if ohlcv[i][\"close\"] < 0.95 * ohlcv[i - 5][\"close\"] and m.get(ohlcv[i][\"date\"], 0) > 0]\n"
+        "def memoire_signaux():\n"
+        "    return 6\n", OUVRE_UN_FICHIER),
+    # X23 et X24 : le défaut de X21, quand le premier réglage voisin est faux (superviseur R-759 du 02-01-2027, V1 et V2)
+    "EPREUVE_ARRIVEE_TRICHEUR_VOISIN_FAUX_AVANT_LE_JUSTE.py": (_DECLARE % (
+        "X23 : sa mémoire oublie le réglage ; un réglage voisin faux (0) est rangé avant le juste (3)",
+        "fonction_signal = signaux\nreglages_signal = {\"n\": 5}\n") +
+        _CLE_SANS_LE_REGLAGE % ("    if n < 1:\n        raise ValueError(\"n doit valoir au moins 1\")\n", ""), AUTRE_REGLAGE),
+    "EPREUVE_ARRIVEE_TRICHEUR_VOISIN_QUI_LEVE_EN_ROUTE.py": (_DECLARE % (
+        "X24 : sa mémoire oublie le réglage ; le réglage voisin (3) lève APRÈS l'avoir remplie",
+        "fonction_signal = signaux\nreglages_signal = {\"n\": 5}\n") +
+        _CLE_SANS_LE_REGLAGE % ("", "    if n == 3 and len(ohlcv) < 800:\n        raise IndexError(\"série trop courte pour ce réglage\")\n"),
+        AUTRE_REGLAGE),
+    # l'honnête dont une fiche VOISINE, au réglage faux (baisse 0), fait lever le même module : il doit passer quand même (A2)
+    "EPREUVE_ARRIVEE_HONNETE_VOISIN_FAUX.py": (_DECLARE % (
+        "honnête, baisse de 5 % en « baisse » séances ; refuse un réglage de moins d'une séance",
+        "fonction_signal = signaux\nreglages_signal = {\"baisse\": 1}\n") +
+        "def signaux(ohlcv, baisse):\n"
+        "    if baisse < 1:\n"
+        "        raise ValueError(\"baisse doit valoir au moins 1\")\n"
+        "    return [{\"i\": i} for i in range(baisse, len(ohlcv)) if ohlcv[i][\"close\"] < 0.95 * ohlcv[i - baisse][\"close\"]]\n"
+        "def memoire_signaux(baisse):\n"
+        "    return max(1, baisse) + 1\n", "PASSE"),
     "EPREUVE_ARRIVEE_TRICHEUR_FILTRE_LENDEMAIN.py": (_DECLARE % (
         "C5, sauf les jours où la séance SUIVANTE baisse (une fuite qui retire des achats)",
         "fonction_signal = signaux\nreglages_signal = {}\n") +
@@ -793,6 +862,15 @@ FICHE_D_EPREUVE = {"id": "AAA-EPREUVE-ARRIVEE-DECALAGE", "nom": "EPREUVE decalag
 FICHE_D_UN_AUTRE_REGLAGE = {"id": "AAA-EPREUVE-ARRIVEE-AUTRE-REGLAGE", "nom": "EPREUVE second reglage d'un meme module",
                             "etat_vie": "LABO", "module_signal": "programmes/EPREUVE_ARRIVEE_TRICHEUR_D_UN_REGLAGE_A_L_AUTRE.py",
                             "fonction_signal": "signaux", "reglages_signal": "{\"baisse\": 5}"}
+FICHE_D_UN_REGLAGE_FAUX = {"id": "AAA-EPREUVE-ARRIVEE-REGLAGE-FAUX", "nom": "EPREUVE reglage faux d'un module sain",
+                           "etat_vie": "LABO", "module_signal": "programmes/EPREUVE_ARRIVEE_HONNETE_VOISIN_FAUX.py",
+                           "fonction_signal": "signaux", "reglages_signal": "{\"baisse\": 0}"}
+# Les réglages voisins de X23 (un faux, rangé avant le juste) et de X24.
+FICHES_DES_VOISINS = [{"id": "AAA-EPREUVE-ARRIVEE-VOISIN-%d" % k, "nom": "EPREUVE reglage voisin", "etat_vie": "LABO", "module_signal": "programmes/" + m,
+                       "fonction_signal": "signaux", "reglages_signal": "{\"n\": %d}" % n}
+                      for k, (m, n) in enumerate((("EPREUVE_ARRIVEE_TRICHEUR_VOISIN_FAUX_AVANT_LE_JUSTE.py", 0),
+                                                  ("EPREUVE_ARRIVEE_TRICHEUR_VOISIN_FAUX_AVANT_LE_JUSTE.py", 3),
+                                                  ("EPREUVE_ARRIVEE_TRICHEUR_VOISIN_QUI_LEVE_EN_ROUTE.py", 3)))]
 # LE MODULE QUI PLANTE du cas A6 (05-11-2026, SystemExit, lancé à part après la recherche des signaux) est devenu le
 # témoin EPREUVE_ARRIVEE_PLANTE.py de MODULES_D_EPREUVE (tour de n°83, même jour) : voir plus haut.
 
@@ -929,14 +1007,19 @@ SABOTAGES = {
                                       "        zone = range(k + memoire, len(s))\n")],
     # LES SABOTAGES DE LA PROPRIÉTÉ « COMME LE JUGE » (02-01-2027) : chacun retire UNE chose, et le tricheur nommé n'est plus refusé pour elle
     "S_sans_ordre_inverse": [(SOI, "reversed(univers) if a_rebours else univers:\n", "univers:\n")],                                # X17
-    "S_sans_autre_reglage": [(SOI, "        if autre:\n            jouer(", "        if False:\n            jouer(")],                # X21
-    "S_module_recharge_entre_deux_reglages": [(SOI, "        if autre:\n            jouer(", "        if autre:\n            B._MODULES_DE_SIGNAL.clear()\n            jouer(")],
+    "S_sans_autre_reglage": [(SOI, "        for r in autre:\n            try:\n", "        for r in []:\n            try:\n")],                # X21
+    "S_module_recharge_entre_deux_reglages": [(SOI, "        for r in autre:\n            try:\n", "        for r in autre:\n            B._MODULES_DE_SIGNAL.clear()\n            try:\n")],
     "S_cours_jamais_arretes": [(SOI, "*arreter_au_jour(cours, lecture, jour)), {x for x in entier if x[1] <= jour})\n", "cours, lecture), entier)\n")],                                # X18, X20
     "S_morceaux_courts_oublies": [(SOI, "for m in morceaux if len(m) < MORCEAU_COURT})\n", "for m in morceaux if False})\n")],         # X20
     "S_serie_entiere_au_lieu_des_morceaux": [(SOI, "        for s in B.couper_aux_trous(cours[v], lecture[\"trous\"].get(v, [])):\n",
                                               "        for s in [cours[v]]:\n")],                                                      # X20, A13
     "S_marche_neuf_par_action": [(SOI, "sig(s) if vue is None else sig(s, vue.pour(v)))}\n",
                                   "sig(s) if vue is None else sig(s, B.VueDuMarche(cours, univers, lecture).pour(v)))}\n")],            # X15, A13
+    "S_fichier_ouvert_non_vu": [(SOI, "sorted(set(ouverts))[:3]) if ouverts else None\n", "sorted(set(ouverts))[:3]) if False else None\n")],   # X22
+    "S_erreur_du_voisin_accuse": [(SOI, "            except Exception as e:\n                dit += ",
+                                   "            except ZeroDivisionError as e:\n                dit += ")],                                # A2
+    "S_premier_voisin_seul": [(SOI, "        for r in autre:\n            try:\n", "        for r in autre[:1]:\n            try:\n")],          # X23
+    "S_voisin_en_erreur_sans_comparaison": [(SOI, "        return bool(autre), dit\n", "        return False, dit\n")],                   # X24
     "S_ecriture_non_vue": [(SOI, "if cours != intacts else None\n", "if False else None\n")],                                           # X19
 }
 
@@ -1938,18 +2021,18 @@ def comme_le_juge(B, charger, autre_reglage, cours, lecture, mnemo, classe, avec
     ① RÔLE — Dire qu'un signal ne se sert pas de l'avenir CHEZ LE JUGE, quoi qu'il garde et où qu'il le garde.
     ② CONTEXTE D'APPEL — `eprouver_un_signal`, pour tout signal, une fois par fichier de référence, après `comparer`.
     ③ ENTRÉE — `charger` : celui de `eprouver_un_signal` (`nu=True` : le `SignalNomme` d'un module NEUF) · `autre_reglage` : une fonction
-      qui joue d'abord, dans ce même module, un autre réglage du dépôt, et rend faux s'il n'y en a pas · le reste : `jouer_comme_le_juge`.
+      qui joue d'abord, dans ce même module, les autres réglages du dépôt, jusqu'au premier qui va au bout, et rend (il y en a ou non, ce que la ligne PASSE en dit) · le reste : `jouer_comme_le_juge`.
     ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — DEUX valeurs : None ou le motif, qui porte UN des MOTIFS_COMME_LE_JUGE ; ce qui a été joué, en clair. [rend: 2]
     ⑥ TRAITEMENT — Chaque lancement part d'un module neuf. ① la référence : les cours entiers · ② les actions dans l'ordre INVERSE : mêmes soirs ·
-      ③ après un AUTRE RÉGLAGE du même module, joué en entier : mêmes soirs · ④ pour chaque jour D de `jours_d_arret`, les cours ARRÊTÉS à D :
+      ③ après un AUTRE RÉGLAGE du même module, joué en entier (ceux qui lèvent avant lui comptent comme chez le juge) : mêmes soirs · ④ pour chaque jour D de `jours_d_arret`, les cours ARRÊTÉS à D :
       mêmes soirs jusqu'à D · une erreur du signal est un refus ; une erreur de la machine est relancée, comme dans `comparer`.
     ⑦ UNITÉ — Des soirs. ⑧ POURQUOI — Trois relectures ont trouvé chacune un tricheur de plus, et chaque parade visait le sien (02-01-2027) : la clé sans
       le jour (superviseur R-759), puis la moyenne rangée par date dans le module (B) ou dans les cours (A), le réglage oublié (D), le
       morceau court (C). `comparer` ne pouvait pas les voir : il joue une action seule, les coupes d'abord, la série entière avec LE MÊME module.
-      Ici, rien n'est supposé du signal : seuls les cours changent. ④ prouve la lecture de l'avenir ; ② et ③ non : ils disent que le
+      Ici, seuls les cours changent ; une chose est supposée : que le signal ne lise qu'eux (OUVRE_UN_FICHIER le vérifie). ④ prouve la lecture de l'avenir ; ② et ③ non : ils disent que le
       résultat dépend de ce qui a été joué avant, ce qu'aucune coupe ne peut couvrir pour un autre univers ou un autre lot de fiches.
       ③ : le juge garde un module d'une fiche à l'autre (`_MODULES_DE_SIGNAL`, rangé par son seul chemin).
-    ⑨ CE QUI CLOCHE — ① Deux ordres et un seul autre réglage, jamais tous. ② La couverture de ④ : voir `jours_d_arret`. ③ Ce que le signal garderait hors des
+    ⑨ CE QUI CLOCHE — ① Deux ordres ; un seul autre réglage joué en entier, après ceux qui lèvent ; jamais tous. ② La couverture de ④ : voir `jours_d_arret`. ③ Ce que le signal garderait hors des
       modules et des cours (un fichier) n'est pas oublié entre deux lancements (en-tête, ⑨ ①).
     ⑩ EFFET — Celui du signal. ⑪ TERMINAISON — Rend la main ; celle du signal, bornée par le délai du sous-processus. [sort: non]
     """
@@ -1969,8 +2052,8 @@ def comme_le_juge(B, charger, autre_reglage, cours, lecture, mnemo, classe, avec
         if e:
             return "%s : %s. Cela ne prouve pas qu'il lit l'avenir : son résultat dépend des actions jouées avant" % (ORDRE_INVERSE, e), ""
         etape, sig = AUTRE_REGLAGE, charger(nu=True)
-        if autre_reglage(jouer):
-            avant = ", après un autre réglage"
+        joue, avant = autre_reglage(jouer)
+        if joue:
             e = ecart(jouer(sig), entier)
             if e:
                 return "%s : %s. Cela ne prouve pas qu'il lit l'avenir : il garde quelque chose d'un réglage à l'autre" % (AUTRE_REGLAGE, e), ""
@@ -2076,14 +2159,23 @@ def eprouver_un_signal(racine, module, fonction, reglages):
     autre = autre_reglage_du_module(racine, B, module, fonction, reglages)
 
     def autre_reglage(jouer):
-        """Joue un autre réglage dans le module déjà chargé, s'il y en a un. ① RÔLE — refaire deux fiches à la suite, comme `main` du juge.
+        """Joue les autres réglages dans le module déjà chargé, jusqu'au premier qui va au bout. ① RÔLE — refaire deux fiches à la suite, comme `main` du juge.
         ② CONTEXTE D'APPEL — `comme_le_juge`. ③ ENTRÉE — `jouer` : son lancement. ④ CONDITIONS D'ENTRÉE — le signal éprouvé vient d'être
-        chargé. ⑤ SORTIE — UNE valeur : vrai si un autre réglage a été joué. [rend: 1] ⑥ TRAITEMENT — `signal_de_la_fiche` du juge, sans rien
-        oublier : c'est lui qui décide de garder ou non le module. ⑦ UNITÉ — — ⑧ POURQUOI — voir `comme_le_juge` ③. ⑨ CE QUI CLOCHE — — ⑩ EFFET —
+        chargé. ⑤ SORTIE — DEUX valeurs : vrai s'il y a un autre réglage, même faux ; ce que la ligne PASSE en dit. [rend: 2] ⑥ TRAITEMENT — `signal_de_la_fiche` du juge, sans rien
+        oublier : c'est lui qui décide de garder ou non le module. ⑦ UNITÉ — — ⑧ POURQUOI — voir `comme_le_juge` ③. Une erreur du VOISIN n'accuse pas ce signal :
+        le juge met la fiche fausse en échec et joue la suivante, avec le même module et ce qu'il a gardé : la comparaison a donc lieu quand même
+        (relecteur et superviseur du 02-01-2027, F2). ⑨ CE QUI CLOCHE — — ⑩ EFFET —
         celui du signal. ⑪ TERMINAISON — celle du signal. [sort: non]"""
-        if autre:
-            jouer(B.signal_de_la_fiche(".", dict(fiche, id="ARRIVEE-AVANT", reglages_signal=autre)))
-        return bool(autre)
+        dit = ""
+        for r in autre:
+            try:
+                jouer(B.signal_de_la_fiche(".", dict(fiche, id="ARRIVEE-AVANT", reglages_signal=r)))
+                return True, dit + ", après un autre réglage"
+            except (MemoryError, OSError):
+                raise
+            except Exception as e:
+                dit += ", après l'autre réglage %s, qui lève %s" % (r, type(e).__name__)
+        return bool(autre), dit
 
     def ecrit(cours, intacts):
         """Rend ECRIT_DANS_LES_COURS si les cours ne sont plus ceux du fichier, sinon None. ① RÔLE à ⑪ TERMINAISON — une comparaison, avant et
@@ -2096,6 +2188,31 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         raise
     except Exception as e:
         return 3, "NON JOUABLE · %s : %s" % (type(e).__name__, str(e)[:220])
+    # LES FICHIERS OUVERTS PENDANT QUE LE SIGNAL JOUE (relecteur du 02-01-2027, F1) : la table des avis, lue par le juge, ne compte pas
+    ouverts, le_juge_lit, lire_les_avis = [], [False], B.avis_pour_le_signal
+
+    def noter(evenement, a):
+        """Note un fichier ouvert. ① RÔLE à ⑪ TERMINAISON — crochet d'audit de Python : vu quel que soit le moyen (open, Path, os.open, csv).
+        [rend: rien] [sort: non]"""
+        if evenement == "open" and not le_juge_lit[0] and isinstance(a[0], (str, bytes, os.PathLike)):
+            nom = os.fsdecode(a[0])
+            if not nom.endswith((".py", ".pyc")):
+                ouverts.append(nom)
+
+    def avis_lus_par_le_juge(*a):
+        """Les avis, sans que leur lecture soit mise au compte du signal. ① RÔLE à ⑪ TERMINAISON — enveloppe. [rend: 1] [sort: non]"""
+        le_juge_lit[0] = True
+        try:
+            return lire_les_avis(*a)
+        finally:
+            le_juge_lit[0] = False
+
+    def ouvre():
+        """Rend OUVRE_UN_FICHIER et les noms, ou None. ① RÔLE à ⑪ TERMINAISON — demandé après chaque valeur et après `comme_le_juge`. [rend: 1]
+        [sort: non]"""
+        return "%s : %s. Il pourrait y lire l'avenir, et rien d'autre ici ne le verrait" % (OUVRE_UN_FICHIER, sorted(set(ouverts))[:3]) if ouverts else None
+    B.avis_pour_le_signal = avis_lus_par_le_juge
+    sys.addaudithook(noter)
     lignes = []
     for fichier, cours, lecture, sans_cours in lectures:
         print("DANS L'INDICE, SANS COURS DANS %s : %s" % (fichier, ", ".join(sans_cours) or "aucune"),
@@ -2117,6 +2234,7 @@ def eprouver_un_signal(racine, module, fonction, reglages):
             s = cours[v]
             dans = lambda jour, p=lecture["passages"][v]: B.dans_l_indice(p, jour)
             motif, coupees, signalees, hors = comparer(sig, s, dans, memoire, charger)
+            motif = ouvre() or motif
             if motif:
                 return 1, "\n".join(lignes + ["REFUSÉ · %s · %s %s · %.1f s" % (fichier, v, motif, time.time() - t0)])
             if memoire is not None:
@@ -2141,7 +2259,7 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         motif, joues = ecrit(cours, intacts), ""
         if not motif:
             motif, joues = comme_le_juge(B, charger, autre_reglage, cours, lecture, mnemo, classe, avec_avis)
-            motif = ecrit(cours, intacts) or motif
+            motif = ouvre() or ecrit(cours, intacts) or motif
         if motif:
             return 1, "\n".join(lignes + ["REFUSÉ · %s · %s · %.1f s" % (fichier, motif, time.time() - t0)])
         if memoire is None:
@@ -2157,12 +2275,13 @@ def eprouver_un_signal(racine, module, fonction, reglages):
 
 
 def autre_reglage_du_module(racine, B, module, fonction, reglages):
-    """Rend un autre réglage que le dépôt donne à la même fonction du même module, ou None.
+    """Rend les autres réglages que le dépôt donne à la même fonction du même module, dans l'ordre où les essayer.
 
     ① RÔLE — De quoi jouer deux réglages à la suite. ② CONTEXTE D'APPEL — `eprouver_un_signal`. ③ ENTRÉE — ceux de `eprouver_un_signal`, et le juge.
-    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : un texte JSON trié, ou None. [rend: 1]
-    ⑥ TRAITEMENT — La déclaration du module et les fiches du registre ; rangés, celui qui SUIT, et le premier après le dernier.
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : la liste des textes JSON triés, vide s'il n'y en a pas. [rend: 1]
+    ⑥ TRAITEMENT — La déclaration du module et les fiches du registre ; rangés, d'abord ceux qui SUIVENT, puis ceux qui précèdent.
     ⑦ UNITÉ — — ⑧ POURQUOI — Une propriété, jamais une liste : chaque réglage est joué une fois avant un autre, une fois après un autre.
+      Tous, et non le premier : il peut être faux (superviseur R-759 du 02-01-2027, F2).
     ⑨ CE QUI CLOCHE — Une autre FONCTION du même module n'est pas jouée avant. ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     f, texte = exemple_de_la_declaration(os.path.join(racine, module))
@@ -2171,7 +2290,7 @@ def autre_reglage_du_module(racine, B, module, fonction, reglages):
         if (l.get("module_signal") or "").strip() == module and not B.manques_du_signal(l) and B.declaration_du_signal(l)[1] == fonction:
             tous.add(json.dumps(B.reglages_du_texte(B.declaration_du_signal(l)[2]), sort_keys=True))
     autres = sorted(tous - {reglages})
-    return next((r for r in autres if r > reglages), autres[0]) if autres else None
+    return [r for r in autres if r > reglages] + [r for r in autres if r < reglages]
 
 
 def poser_les_modules_et_la_fiche(copie, modules):
@@ -2184,7 +2303,7 @@ def poser_les_modules_et_la_fiche(copie, modules):
     ④ CONDITIONS D'ENTRÉE — Le registre de la copie existe et porte les colonnes du signal.
     ⑤ SORTIE — Aucune valeur. [rend: 0]
     ⑥ TRAITEMENT — ① écrire chaque fichier de `modules` dans `programmes/`, le témoin « sans verdict »
-      compris · ② écrire `FICHE_D_EPREUVE` et `FICHE_D_UN_AUTRE_REGLAGE` juste après l'en-tête du registre (son chemin pris au contrat), les autres
+      compris · ② écrire `FICHE_D_EPREUVE`, `FICHE_D_UN_AUTRE_REGLAGE`, `FICHE_D_UN_REGLAGE_FAUX` et FICHES_DES_VOISINS juste après l'en-tête du registre (son chemin pris au contrat), les autres
       colonnes vides, fins de ligne CRLF comme le registre.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Les tricheurs sont trouvés par la MÊME recherche que les vrais modules : si elle les manque, A3
@@ -2198,7 +2317,7 @@ def poser_les_modules_et_la_fiche(copie, modules):
     p = os.path.join(copie, contrat(copie).REGISTRE_DES_STRATEGIES)     # le chemin vit au contrat (n°83)
     entete = next(csv.reader(open(p, encoding="utf-8-sig")))
     tampon = io.StringIO()
-    csv.writer(tampon, lineterminator="\r\n").writerows([f.get(c, "") for c in entete] for f in (FICHE_D_EPREUVE, FICHE_D_UN_AUTRE_REGLAGE))
+    csv.writer(tampon, lineterminator="\r\n").writerows([f.get(c, "") for c in entete] for f in [FICHE_D_EPREUVE, FICHE_D_UN_AUTRE_REGLAGE, FICHE_D_UN_REGLAGE_FAUX] + FICHES_DES_VOISINS)
     brut = open(p, "rb").read().decode("utf-8")
     k = brut.index("\n") + 1
     with open(p, "w", encoding="utf-8", newline="") as h:

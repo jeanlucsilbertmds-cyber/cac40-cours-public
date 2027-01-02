@@ -81,10 +81,10 @@ SABOTAGES = [
     (' or "%d signaux du dépôt" % len(depot) not in texte', '', "M07"),
     ('if reste < 0:', 'if False:', "M08"),
     ('if not verdict or v.group(1) != verdict[0]:', 'if not verdict:', "M09"),
-    ('open(argv[2], "x"', 'open(argv[2], "w"', "M10"),
+    ('argv[3])\n        with open(argv[2], "x"', 'argv[3])\n        with open(argv[2], "w"', "M10"),
     ('        return 2\n    print("ÉCRIT', '        return 0\n    print("ÉCRIT', "M02"),
     ('(un_signal)d s · les cas %(cas)d', '(un_signal)d s · les cas %(un_signal)d', "M11"),
-    ('argv[3].strip()', 'argv[3]', "M12"),
+    ('or not argv[3].strip()', 'or not argv[3]', "M12"),
 ]
 
 
