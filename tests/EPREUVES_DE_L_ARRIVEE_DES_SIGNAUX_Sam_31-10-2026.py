@@ -185,7 +185,13 @@ une fiche d'épreuve :
   retirés, voir SABOTAGES.
 
 USAGE : python3 -B tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py <racine>
-        [--saboter | --saboter=S1,S2,… | nom]
+        [--saboter | --saboter=S1,S2,… | nom | --tranche K N | --repartition N]
+  --tranche K N (02-01-2027, DR-2 : 56 signaux d'un seul tenant demandent plus de 3 heures sur GitHub) : UNE tranche de
+  la famille « ArriveeSignaux » de tests/LANCEMENT_DES_EPREUVES.json. K = 0, LA TRANCHE GÉNÉRALE : la répartition est
+  complète (chaque signal du dépôt dans une tranche et une seule), puis les cas sur les modules d'épreuve, sans LANCER les
+  signaux du dépôt. K ≥ 1 : les signaux du dépôt que `repartir_les_signaux` donne à cette tranche, et eux seuls. Un signal
+  n'est prouvé que par les deux (programmes/LANCER_UNE_STRATEGIE.py, `arrivee_non_prouvee`) ;
+  --repartition N : affiche ce que chaque tranche jouera, sans rien jouer ;
   sans option : Z0, le dépôt tel quel : chaque signal, sur le maître et sur les 20 ans (chaque soir, décision de
   Jean-Luc du 06-11-2026 à 19h41) ;
   --saboter : Z0 puis chaque sabotage ; --saboter=<noms séparés par des
@@ -454,6 +460,16 @@ MESURE_PAR_VALEUR = "tests/resultats/MESURE_DE_L_ARRIVEE_DES_SIGNAUX_PAR_VALEUR_
 MARGE_DES_DELAIS = 1.5
 # Le temps de la copie du dépôt, ajouté au délai du lancement normal (quelques secondes mesurées le 06-11-2026).
 COPIE_DU_DEPOT = 100             # secondes
+# LA DURÉE DE CHAQUE SIGNAL SUR GITHUB (02-01-2027, DR-2), par module, fonction ET réglages : elle répartit les signaux du
+# dépôt entre les tranches. MESURE_PAR_VALEUR ne le peut pas : elle confond les réglages d'un même module. Fabriquée par
+# tests/outils/FABRIQUER_LA_MESURE_DE_L_ARRIVEE.py --durees. Un signal qui n'y est pas compte pour DUREE_MAX_EPREUVE.
+DUREES_PAR_SIGNAL = "tests/resultats/DUREES_DES_SIGNAUX_DE_L_ARRIVEE_SUR_GITHUB_*.tsv"
+# Ce qu'une tranche doit durer au plus, en secondes prévues (50 minutes, demande du 02-01-2027). Un dépassement est un
+# rouge de tests/EPREUVES_DES_TRANCHES_DE_L_ARRIVEE_Sam_02-01-2027.py, jamais de la tranche générale : il bloquerait
+# toutes les stratégies pour une tranche un peu longue, que la machine (330 minutes) porte quand même.
+TRANCHE_AU_PLUS = 3000
+# La fiche dont la vraie ligne doit être éprouvée (R-732).
+VRAIE_FICHE = "C5E10-QA-V1"
 # Le nombre de cas qu'un lancement « --cas » complet annonce sur sa ligne « FIN DES CAS ». ÉCRIT À LA MAIN,
 # alors qu'il devrait se calculer (R-728 : ce qui se calcule ne s'écrit pas à la main) : consigné au BACKLOG par le
 # superviseur R-759 du 05-11-2026, défaut 1, point 5 ; passé de 5 à 6 avec le cas A6, de 6 à 7 avec le cas A7 (N72),
@@ -1894,10 +1910,12 @@ def lancer(copie, *arguments, delai=900):
     ② CONTEXTE D'APPEL — `cas` (un signal par processus) ; le programme principal (mode « --cas »).
     ③ ENTRÉE — `copie` : la racine · `arguments` : le programme et ses arguments · `delai` : en secondes.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : le code de sortie (124 si le délai est dépassé), la sortie, erreurs comprises. [rend: 2]
+    ⑤ SORTIE — DEUX valeurs : le code de sortie (124 si le délai est dépassé), la sortie, erreurs comprises. Au délai : ce
+      que le programme avait déjà écrit, puis la ligne « délai de … dépassé », la dernière. [rend: 2]
     ⑥ TRAITEMENT — `python3 -B` depuis la racine de la copie.
     ⑦ UNITÉ — Secondes.
-    ⑧ POURQUOI — Un processus neuf par signal : rien de ce qu'un module a chargé ou retenu ne passe à un autre.
+    ⑧ POURQUOI — Un processus neuf par signal : rien de ce qu'un module a chargé ou retenu ne passe à un autre. La sortie
+      partielle est gardée depuis le 02-01-2027 : avant, des heures de verdicts déjà rendus étaient jetées au délai.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Ce que fait le programme lancé ; dans la copie seulement.
     ⑪ TERMINAISON — Rend la main ; borné par le délai. [sort: non]
@@ -1906,8 +1924,9 @@ def lancer(copie, *arguments, delai=900):
         r = subprocess.run([sys.executable, "-B"] + list(arguments), cwd=copie, capture_output=True, text=True,
                            timeout=delai)
         return r.returncode, r.stdout + r.stderr
-    except subprocess.TimeoutExpired:
-        return 124, "délai de %d s dépassé" % delai
+    except subprocess.TimeoutExpired as e:
+        ecrit = "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else x or "" for x in (e.stdout, e.stderr))
+        return 124, ecrit + ("" if not ecrit or ecrit.endswith("\n") else "\n") + "délai de %d s dépassé" % delai
 
 
 def verdict_du_lancement(code, sortie):
@@ -2258,13 +2277,60 @@ def cas_de_la_memoire(copie, B, modules, verdicts, sorties, maitre, autres):
             " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()))
 
 
+def jouer_les_signaux(copie, signaux, delai):
+    """Éprouve chaque signal reçu dans un processus neuf, imprime son verdict au fur et à mesure, et les rend.
+
+    ① RÔLE — La seule boucle qui lance des signaux (R-708) : les cas et les tranches jouent les signaux de la même façon.
+    ② CONTEXTE D'APPEL — `cas` ; `jouer_une_tranche_de_signaux`.
+    ③ ENTRÉE — `copie` : la racine d'une copie · `signaux` : de `signaux_a_eprouver` · `delai` : secondes, pour UN signal.
+    ④ CONDITIONS D'ENTRÉE — Les modules des signaux sont dans la copie.
+    ⑤ SORTIE — TROIS valeurs : {(module, réglages) : (code, ligne)} ; la liste des lancements SANS VERDICT (module, réglages,
+      code, dernière ligne) ; {(module, réglages) : sortie entière}. [rend: 3]
+    ⑥ TRAITEMENT — Voir `cas`, ⑥ ③.
+    ⑦ UNITÉ — Des secondes.
+    ⑧ POURQUOI — Chaque ligne est poussée dès qu'elle est connue : coupée, la tranche garde les verdicts déjà rendus.
+    ⑨ CE QUI CLOCHE — La clé ne porte pas la fonction : deux fonctions d'un même module aux mêmes réglages se confondraient
+      (aucun cas aujourd'hui ; la tranche générale refuse la répartition s'il en vient un).
+    ⑩ EFFET — Lance un sous-processus par signal ; affiche.
+    ⑪ TERMINAISON — Rend la main ; chaque sous-processus est borné. [sort: non]
+    """
+    verdicts, sans_verdict, sorties = {}, [], {}
+    for sg in signaux:
+        t_l = time.time()
+        code, sortie = lancer(copie, os.path.join(copie, SOI), "--signal", copie, sg["module"], sg["fonction"],
+                              sg["reglages"], delai=delai)
+        t_l = time.time() - t_l
+        # T3-3 : le verdict rendu est une propriété du lancement (son code ET sa ligne), jamais un message épelé
+        ligne = verdict_du_lancement(code, sortie)
+        if ligne is None:
+            ligne = (sortie.strip().splitlines() or ["(aucune sortie)"])[-1]
+            sans_verdict.append((sg["module"], sg["reglages"], code, ligne[:160]))
+        verdicts[(sg["module"], sg["reglages"])] = (code, ligne)
+        sorties[(sg["module"], sg["reglages"])] = sortie
+        print("  signal %s · %s · réglages %s · %s · lancé en %.1f s\n      -> code %d · %s"
+              % (sg["module"], sg["fonction"], sg["reglages"], ", ".join(sg["sources"]), t_l, code, ligne), flush=True)
+        # LA MESURE PAR VALEUR SE FABRIQUE DEPUIS CE LANCEMENT (tour t7, R-728) : pour un signal du DÉPÔT, ses lignes
+        # « VALEUR · » sont recopiées, précédées de son module ; avec la durée de chaque lancement, elles suffisent à
+        # refaire tests/resultats/MESURE_DE_L_ARRIVEE_DES_SIGNAUX_PAR_VALEUR_*.tsv depuis la sortie d'un lancement normal
+        # joué comme la certification le joue (sous la mesure de couverture)
+        if not sg["module"].startswith("programmes/" + PREFIXE):
+            for l in sortie.splitlines():
+                if l.startswith("VALEUR · "):
+                    print("  VALEUR · %s · %s" % (sg["module"], l[len("VALEUR · "):]), flush=True)
+        # les lignes PASSE des autres fichiers (une par fichier, lot N72) : la durée de chacun se lit dans la sortie
+        for autre in sortie.strip().splitlines():
+            if autre.startswith("PASSE · ") and autre != ligne:
+                print("         " + autre, flush=True)
+    return verdicts, sans_verdict, sorties
+
+
 def cas(copie, avec_le_depot=True):
     """Joue les cas A1 à A8 et A10 à A12 dans une copie, et rend la liste de leurs verdicts.
 
     ① RÔLE — Chaque cas dit vert ou rouge, avec ce qu'il a vu.
     ② CONTEXTE D'APPEL — Le mode « --cas » de ce programme, une fois par copie (Z0 ou un sabotage).
     ③ ENTRÉE — `copie` : la racine d'une copie du dépôt, éventuellement sabotée · `avec_le_depot` : faux pour un
-      sabotage (option SANS_LE_DEPOT) — les signaux du DÉPÔT ne sont alors pas lancés, et A1 ne juge que les modules
+      sabotage et pour la tranche générale (option SANS_LE_DEPOT) — les signaux du DÉPÔT ne sont alors pas lancés, et A1 ne juge que les modules
       déclarés du dépôt inéprouvables.
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête, ④.
     ⑤ SORTIE — DEUX valeurs : la liste des (nom, réussi, détail) ; la liste des lancements « --signal » SANS VERDICT,
@@ -2321,36 +2387,9 @@ def cas(copie, avec_le_depot=True):
     modules = dict(MODULES_D_EPREUVE, **des_donnees)
     poser_les_modules_et_la_fiche(copie, modules)
     signaux, ineprouvables, ecartes = signaux_a_eprouver(copie)
-    verdicts, sans_verdict, sorties = {}, [], {}
     du_depot = [sg for sg in signaux if not sg["module"].startswith("programmes/" + PREFIXE)]
-    for sg in signaux:
-        if not avec_le_depot and sg in du_depot:
-            continue
-        t_l = time.time()
-        code, sortie = lancer(copie, os.path.join(copie, SOI), "--signal", copie, sg["module"], sg["fonction"],
-                              sg["reglages"], delai=delais["un_signal"])
-        t_l = time.time() - t_l
-        # T3-3 : le verdict rendu est une propriété du lancement (son code ET sa ligne), jamais un message épelé
-        ligne = verdict_du_lancement(code, sortie)
-        if ligne is None:
-            ligne = (sortie.strip().splitlines() or ["(aucune sortie)"])[-1]
-            sans_verdict.append((sg["module"], sg["reglages"], code, ligne[:160]))
-        verdicts[(sg["module"], sg["reglages"])] = (code, ligne)
-        sorties[(sg["module"], sg["reglages"])] = sortie
-        print("  signal %s · %s · réglages %s · %s · lancé en %.1f s\n      -> code %d · %s"
-              % (sg["module"], sg["fonction"], sg["reglages"], ", ".join(sg["sources"]), t_l, code, ligne), flush=True)
-        # LA MESURE PAR VALEUR SE FABRIQUE DEPUIS CE LANCEMENT (tour t7, R-728) : pour un signal du DÉPÔT, ses lignes
-        # « VALEUR · » sont recopiées, précédées de son module ; avec la durée de chaque lancement, elles suffisent à
-        # refaire tests/resultats/MESURE_DE_L_ARRIVEE_DES_SIGNAUX_PAR_VALEUR_*.tsv depuis la sortie d'un lancement normal
-        # joué comme la certification le joue (sous la mesure de couverture)
-        if sg in du_depot:
-            for l in sortie.splitlines():
-                if l.startswith("VALEUR · "):
-                    print("  VALEUR · %s · %s" % (sg["module"], l[len("VALEUR · "):]), flush=True)
-        # les lignes PASSE des autres fichiers (une par fichier, lot N72) : la durée de chacun se lit dans la sortie
-        for autre in sortie.strip().splitlines():
-            if autre.startswith("PASSE · ") and autre != ligne:
-                print("         " + autre, flush=True)
+    verdicts, sans_verdict, sorties = jouer_les_signaux(copie, [sg for sg in signaux if avec_le_depot or sg not in du_depot],
+                                                        delais["un_signal"])
     for e in ecartes:
         print("  fiche écartée (le juge refuse aussi son signal) : %s · %s" % e)
     for m in ineprouvables:
@@ -2362,7 +2401,7 @@ def cas(copie, avec_le_depot=True):
     refuse = lambda module, reglages: (verdicts.get((module, reglages), (None, ""))[0] == 1
                                        and " seulement" in verdicts[(module, reglages)][1])
     # A1 le dépôt
-    qa = [sg for sg in du_depot if "fiche C5E10-QA-V1" in sg["sources"]]
+    qa = [sg for sg in du_depot if "fiche " + VRAIE_FICHE in sg["sources"]]
     ine_depot = [m for m in ineprouvables if not m[0].startswith("programmes/" + PREFIXE)]
     # T3-5 : A1 nomme chaque signal du dépôt qui ne passe pas, avec le début de son verdict
     ne_passent_pas = nommer_ce_qui_ne_passe_pas(du_depot, verdicts)
@@ -2377,7 +2416,7 @@ def cas(copie, avec_le_depot=True):
     if not avec_le_depot:
         # un SABOTAGE (tour t6) : les signaux du dépôt n'ont pas été lancés ; A1 ne juge que ce qui ne demande aucun
         # lancement, et le DIT (Z0, qui les lance, juge le reste)
-        vu = {"signaux du dépôt non lancés dans un sabotage (%d ; Z0 les joue)" % len(du_depot): True,
+        vu = {"signaux du dépôt non lancés ici (%d ; Z0, ou leurs tranches, les jouent)" % len(du_depot): True,
               "aucun module déclaré du dépôt inéprouvable %s" % ine_depot: not ine_depot}
     res.append(("A1 chaque signal du dépôt passe", all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items())))
     # A2 à A5 les modules et la fiche d'épreuve
@@ -2465,6 +2504,105 @@ def cas(copie, avec_le_depot=True):
     res.append(cas_de_la_memoire(copie, B, modules, verdicts, sorties, maitre, autres))
     res.sort(key=lambda x: x[0])
     return res, sans_verdict
+
+
+def cle_du_signal(sg):
+    """Rend le nom d'un signal dans DUREES_PAR_SIGNAL et dans la répartition : « module · fonction · réglages ».
+
+    ① RÔLE — Une seule écriture du nom (R-708). ② CONTEXTE D'APPEL — La répartition et ses contrôles ; l'outil des durées.
+    ③ ENTRÉE — `sg` : un dictionnaire module, fonction, reglages. ④ CONDITIONS D'ENTRÉE — Réglages en JSON trié (`signaux_a_eprouver`).
+    ⑤ SORTIE — UNE valeur : le texte. [rend: 1] ⑥ TRAITEMENT — joindre. ⑦ UNITÉ — — ⑧ POURQUOI — Les réglages font le signal.
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — — ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    return " · ".join((sg["module"], sg["fonction"], sg["reglages"]))
+
+
+def durees_des_signaux(racine):
+    """Lit la durée mesurée de chaque signal sur GitHub.
+
+    ① RÔLE — Le poids de chaque signal dans la répartition. ② CONTEXTE D'APPEL — `repartir_les_signaux`, le délai d'une tranche.
+    ③ ENTRÉE — `racine`. ④ CONDITIONS D'ENTRÉE — EXACTEMENT UN fichier répond à DUREES_PAR_SIGNAL.
+    ⑤ SORTIE — UNE valeur : {nom (`cle_du_signal`) : secondes}. [rend: 1]
+    ⑥ TRAITEMENT — Colonnes module, fonction, reglages, secondes_github ; lignes « # » sautées.
+    ⑦ UNITÉ — Des secondes, sur GitHub. ⑧ POURQUOI — R-728 : une durée se mesure.
+    ⑨ CE QUI CLOCHE — Un signal accéléré ou ralenti depuis garde son ancienne durée : l'équilibre en souffre, jamais la couverture.
+    ⑩ EFFET — Lit un fichier. ⑪ TERMINAISON — Rend la main, ou lève ReferenceIntrouvable, ValueError, KeyError. [sort: non]
+    """
+    trouves = sorted(glob.glob(os.path.join(racine, DUREES_PAR_SIGNAL)))
+    if len(trouves) != 1:
+        raise ReferenceIntrouvable("il faut exactement UN fichier de durées par signal (%s), trouvés %d" % (DUREES_PAR_SIGNAL, len(trouves)))
+    with open(trouves[0], encoding="utf-8") as h:
+        return {cle_du_signal(l): float(l["secondes_github"]) for l in
+                csv.DictReader((x for x in h if not x.startswith("#")), delimiter="\t", quoting=csv.QUOTE_NONE)}
+
+
+def repartir_les_signaux(racine, signaux, n):
+    """Donne chaque signal du dépôt à une tranche, d'après sa durée ; la tranche 0, générale, n'en reçoit aucun.
+
+    ① RÔLE — Dire quelle tranche joue quel signal : la même réponse sur chaque machine, pour une même version.
+    ② CONTEXTE D'APPEL — Les modes « --tranche » et « --repartition » ; l'épreuve des tranches.
+    ③ ENTRÉE — `racine` · `signaux` : de `signaux_a_eprouver` · `n` : le nombre de tranches, la générale comprise.
+    ④ CONDITIONS D'ENTRÉE — n ≥ 2 ; les durées se lisent ; programmes/CERTIFIER_LA_VERSION.py est sous la racine.
+    ⑤ SORTIE — DEUX valeurs : n listes de signaux ; n charges prévues, en secondes. [rend: 2]
+    ⑥ TRAITEMENT — `repartir` du certificateur, la répartition par durée de la nuit (R-708), sur les n − 1 tranches de signaux.
+    ⑦ UNITÉ — Des secondes, sur GitHub.
+    ⑧ POURQUOI — Une propriété, jamais une liste : un signal nouveau est rangé sans qu'on y pense. Sans durée connue, il compte
+      pour DUREE_MAX_EPREUVE du certificateur, jamais pour zéro. `elements_de_la_tranche` (un rang sur n) équilibre en nombre :
+      un signal dure ici de 17 à 2 040 s.
+    ⑨ CE QUI CLOCHE — Ajouter un signal peut en déplacer d'autres : une tranche ne se compare à elle-même que dans la même version.
+      Le lanceur n'en dépend pas : il cherche la ligne du signal dans toutes les tranches.
+    ⑩ EFFET — Exécute le premier niveau du certificateur. ⑪ TERMINAISON — Rend la main, ou lève. [sort: non]
+    """
+    if n < 2:
+        raise ReferenceIntrouvable("%d tranche : il en faut deux au moins, la générale et une de signaux" % n)
+    certificateur = juge(racine).charger_module(os.path.join(racine, "programmes", "CERTIFIER_LA_VERSION.py"), "certificateur_des_tranches")
+    parts, charges = certificateur.repartir([[cle_du_signal(sg), ".", []] for sg in signaux], durees_des_signaux(racine), {}, n - 1)
+    choisis = [{l[0] for l in part} for part in parts]
+    return [[]] + [[sg for sg in signaux if cle_du_signal(sg) in noms] for noms in choisis], [0] + charges
+
+
+def defauts_de_la_repartition(signaux, tranches):
+    """Dit ce qui manque à une répartition pour que la réunion des tranches soit TOUS les signaux du dépôt, chacun une fois.
+
+    ① RÔLE — Le contrôle « aucun signal oublié », séparé de ce qui répartit. ② CONTEXTE D'APPEL — La tranche générale, avant les
+      cas ; l'épreuve des tranches. ③ ENTRÉE — `signaux` : de `signaux_a_eprouver` · `tranches` : de `repartir_les_signaux`.
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : la liste des défauts, vide si tout va. [rend: 1]
+    ⑥ TRAITEMENT — ① chaque signal compté dans les tranches : une fois · ② rien d'autre n'y est · ③ la générale n'en a aucun, chaque
+      autre en a au moins un · ④ deux signaux ne partagent pas le même module et les mêmes réglages · ⑤ la vraie fiche est portée.
+    ⑦ UNITÉ — — ⑧ POURQUOI — R-734 ; un signal oublié serait dit « sans épreuve » par le lanceur, mais personne ne saurait pourquoi.
+    ⑨ CE QUI CLOCHE — Il croit `signaux_a_eprouver` : l'épreuve des tranches relit le registre et les modules à part.
+    ⑩ EFFET — — ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    noms, ranges = [cle_du_signal(sg) for sg in signaux], [cle_du_signal(sg) for t in tranches for sg in t]
+    defauts = ["SIGNAL OUBLIÉ : %s" % x if not ranges.count(x) else "SIGNAL DANS %d TRANCHES : %s" % (ranges.count(x), x)
+               for x in noms if ranges.count(x) != 1]
+    defauts += ["SIGNAL INCONNU DU DÉPÔT : %s" % x for x in sorted(set(ranges) - set(noms))]
+    defauts += ["LA TRANCHE GÉNÉRALE PORTE UN SIGNAL"] if tranches[0] else []
+    defauts += ["TRANCHE VIDE : %d" % k for k, t in enumerate(tranches) if k and not t]
+    couples = [(sg["module"], sg["reglages"]) for sg in signaux]
+    defauts += ["DEUX SIGNAUX SOUS LE MÊME NOM : %s %s" % c for c in sorted(set(couples)) if couples.count(c) > 1]
+    portees = sum("fiche " + VRAIE_FICHE in sg["sources"] for t in tranches for sg in t)
+    return defauts + ([] if portees == 1 else ["LA VRAIE FICHE %s EST DANS %d SIGNAUX" % (VRAIE_FICHE, portees)])
+
+
+def jouer_une_tranche_de_signaux(copie, k, n, signaux, delai):
+    """Joue les signaux d'une tranche, et rend son code.
+
+    ① RÔLE — Le verdict de chaque signal d'une tranche, lisible sans attendre les autres. ② CONTEXTE D'APPEL — « --tranche K N », K ≥ 1.
+    ③ ENTRÉE — `copie` · `k`, `n` : la tranche · `signaux` : les siens · `delai` : secondes, pour UN signal.
+    ④ CONDITIONS D'ENTRÉE — `signaux` n'est pas vide. ⑤ SORTIE — UNE valeur : 0 tous passent · 1 un refusé · 2 un sans verdict. [rend: 1]
+    ⑥ TRAITEMENT — `jouer_les_signaux`, puis ce qui ne passe pas, nommé, puis la ligne de fin (`ligne_de_fin`), la dernière avant le verdict.
+    ⑦ UNITÉ — Des secondes. ⑧ POURQUOI — Un refus n'arrête pas la tranche, et ne cache pas les suivants. La ligne de fin dit qu'elle est
+      allée au bout : sans elle, le lanceur ne retient aucun de ses verdicts, même déjà imprimés.
+    ⑨ CE QUI CLOCHE — Un module qui imprime lui-même une ligne de fin n'est pas vu ici : sa sortie n'est pas recopiée, seule sa ligne de
+      verdict l'est, à la suite de « -> code ». ⑩ EFFET — Lance, affiche. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    import DECOUPER_EN_TRANCHES
+    verdicts, sans_verdict, _sorties = jouer_les_signaux(copie, signaux, delai)
+    for l in nommer_ce_qui_ne_passe_pas(signaux, verdicts):
+        print("  NE PASSE PAS : %s" % l)
+    print(DECOUPER_EN_TRANCHES.ligne_de_fin(k, n, len(verdicts)), flush=True)
+    return 2 if sans_verdict or len(verdicts) != len(signaux) else 1 if any(c for c, _l in verdicts.values()) else 0
 
 
 def preparer(depot, sab):
@@ -2564,7 +2702,18 @@ if __name__ == "__main__":
         sys.exit(code_des_cas(resultats, sans_verdict))
     # LES ARGUMENTS, lus AVANT toute préparation (relecteur du tour t2, R2-2) : un argument inconnu ou en trop arrête en
     # code 2, en le nommant (l'option du samedi, retirée au tour t6, est désormais inconnue)
-    _racine, _choix, _erreurs = lire_les_arguments(sys.argv[1:])
+    import DECOUPER_EN_TRANCHES
+    _tranche, _montrer, _reste = None, None, sys.argv[1:]
+    if len(_reste) == 3 and _reste[1] == "--repartition" and re.fullmatch("[0-9]+", _reste[2]):
+        _montrer, _reste = int(_reste[2]), _reste[:1]
+    try:
+        _tranche, _reste = DECOUPER_EN_TRANCHES.lire_la_tranche(_reste)
+    except DECOUPER_EN_TRANCHES.TrancheRefusee as _e:
+        print("ARRÊT : %s" % _e)
+        sys.exit(2)
+    _racine, _choix, _erreurs = lire_les_arguments(_reste)
+    if _tranche and len(_reste) != 1:
+        _erreurs.append("« --tranche K N » ne se mêle à rien d'autre que la racine : %s" % " ".join(_reste[1:]))
     if _erreurs:
         print("ARRÊT : %s" % " · ".join(_erreurs))
         sys.exit(2)
@@ -2580,9 +2729,41 @@ if __name__ == "__main__":
         sys.exit(2)
     print("délais tirés de %s : un signal %d s, un lancement « --cas » %d s"
           % (DELAIS["mesure"], DELAIS["un_signal"], DELAIS["cas"]))
+    _faute = False
+    if _tranche or _montrer is not None:
+        # LES TRANCHES (02-01-2027, DR-2) : voir « --tranche K N » dans USAGE
+        k, n = _tranche or (0, _montrer)
+        d, r = preparer(DEPOT, "Z0") if _tranche else (None, DEPOT)
+        try:
+            signaux = signaux_a_eprouver(r)[0]
+            tranches, charges = repartir_les_signaux(r, signaux, n)
+            mesures = durees_des_signaux(r)
+            defauts = defauts_de_la_repartition(signaux, tranches)
+            for i, (les_siens, charge) in enumerate(zip(tranches, charges)):
+                print("TRANCHE %d/%d : %s, %d s prévues sur GitHub%s" % (
+                    i, n, "%d signaux du dépôt" % len(les_siens) if i else "générale, aucun signal du dépôt", charge,
+                    " — ATTENTION, plus de %d s : augmenter « tranches »" % TRANCHE_AU_PLUS if charge > TRANCHE_AU_PLUS else ""))
+                for sg in les_siens if i == k or not _tranche else []:
+                    print("  à jouer · %s · %s" % (cle_du_signal(sg), ("%.0f s" % mesures[cle_du_signal(sg)])
+                                                   if cle_du_signal(sg) in mesures else "durée inconnue"))
+            print("RÉPARTITION : %d signaux du dépôt · %s" % (len(signaux), " ; ".join(defauts) or "chacun dans une tranche et une seule"), flush=True)
+            _faute = bool(defauts)
+            if not _tranche:
+                sys.exit(1 if _faute else 0)
+            if k:
+                # un signal a au moins le délai de la mesure par valeur, et MARGE fois la plus longue durée connue
+                code = 2 if not tranches[k] else jouer_une_tranche_de_signaux(
+                    r, k, n, tranches[k], max(DELAIS["un_signal"], int(MARGE_DES_DELAIS * max(mesures.values()))))
+                print("VERDICT :", "tout est conforme" if code == 0 else "ECHEC — voir ci-dessus")
+                sys.exit(code)
+        except (ReferenceIntrouvable, ValueError, KeyError) as _e:
+            print("ARRÊT : la répartition des signaux ne se fait pas : %s" % _e)   # R-734
+            sys.exit(2)
+        finally:
+            if d:
+                shutil.rmtree(d, ignore_errors=True)
     # --saboter=<noms> : Z0 puis ces sabotages (le joueur de séries, par lots ; décision n°71) ; lu par
     # `lire_les_arguments` (BACKLOG A-599 ⑬ b : un lecteur commun des arguments manque au dépôt)
-    _faute = False
     for sab in _choix:
         t0 = time.time()
         try:
@@ -2591,8 +2772,9 @@ if __name__ == "__main__":
             print("%s NE S'APPLIQUE PLUS : CIBLE INTROUVABLE — %s" % (sab, e))
             sys.exit(2)
         try:
-            # un SABOTAGE ne lance pas les signaux du dépôt (tour t6) : Z0 les joue
-            code, out = lancer(r, os.path.join(r, SOI), "--cas", r, *([] if sab == "Z0" else [SANS_LE_DEPOT]),
+            # un SABOTAGE ne lance pas les signaux du dépôt (tour t6) : Z0 les joue ; la tranche générale non plus : les autres
+            # tranches les jouent
+            code, out = lancer(r, os.path.join(r, SOI), "--cas", r, *([] if sab == "Z0" and not _tranche else [SANS_LE_DEPOT]),
                                delai=DELAIS["cas"])
         finally:
             shutil.rmtree(d, ignore_errors=True)
@@ -2605,7 +2787,7 @@ if __name__ == "__main__":
         manques = ce_que_le_lancement_n_a_pas_porte(out)
         if sab == "Z0":
             bon = code == 0 and not echecs and "FIN DES CAS : %d" % NOMBRE_DE_CAS in out and not manques
-            print("Z0 dépôt tel quel : %s" % ("tout vert" if bon else "ROUGE (code %d)%s" % (
+            print("%s : %s" % ("TRANCHE GÉNÉRALE, les cas sans les signaux du dépôt" if _tranche else "Z0 dépôt tel quel", "tout vert" if bon else "ROUGE (code %d)%s" % (
                 code, (" — " + " · ".join(manques)) if manques else "")))
             print("   durée : %d s" % (time.time() - t0))
             print("\n".join(l for l in out.splitlines() if l.strip()))
@@ -2628,5 +2810,7 @@ if __name__ == "__main__":
                             print("        rouge : " + morceau)
         sys.stdout.flush()
         _faute = _faute or not bon
+    if _tranche:
+        print(DECOUPER_EN_TRANCHES.ligne_de_fin(_tranche[0], _tranche[1], 0))
     print("VERDICT :", "tout est conforme" if not _faute else "ECHEC — voir ci-dessus")
     sys.exit(1 if _faute else 0)
